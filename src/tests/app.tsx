@@ -19,7 +19,8 @@ export const never = () => new Promise<Response>(() => {})
  * a page can hide a request that failed. The page is taken down after its
  * test, which also stops the requests a query would repeat. Code that waits
  * and then calls the API from a page that is gone is not covered: such a call
- * goes to the stub of the test that runs then.
+ * goes to the stub of the test that runs then, or to the real `fetch` when
+ * that test has set none.
  */
 export function stubApi(routes: Record<string, Answer>) {
 	const calls: string[] = []
