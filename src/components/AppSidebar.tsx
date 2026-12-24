@@ -28,6 +28,7 @@ import {
 	SidebarMenuItem,
 } from '#/components/ui/sidebar'
 import { authClient } from '#/lib/auth-client'
+import { loadPage } from '#/lib/load-page'
 import { useWorkspace } from '#/lib/workspace-context'
 
 const NAV_ITEMS = [
@@ -266,7 +267,7 @@ export function AppSidebar() {
 						} finally {
 							// A full load drops the cached data of this user, so the
 							// next person on this browser never sees it.
-							window.location.assign('/sign-in')
+							loadPage('/sign-in')
 						}
 					}}
 					className="flex h-11 w-full items-center gap-2.5 border border-transparent px-2 font-mono text-xs tracking-wide text-muted-foreground outline-none transition-colors hover:border-primary hover:text-foreground focus-visible:border-primary"

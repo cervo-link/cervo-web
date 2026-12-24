@@ -6,8 +6,9 @@ import { Button } from '#/components/ui/button'
 import { Input } from '#/components/ui/input'
 import { Label } from '#/components/ui/label'
 import { authClient } from '#/lib/auth-client'
+import { loadPage } from '#/lib/load-page'
 import { ogImageUrl } from '#/lib/og'
-import { safeRedirect } from '#/lib/safe-redirect'
+import { callbackPath, safeRedirect } from '#/lib/safe-redirect'
 
 const searchSchema = z.object({
 	redirect: z.string().optional(),
@@ -55,6 +56,7 @@ const ERROR_MESSAGES: Record<string, string> = {
 
 function SignUpPage() {
 	const { redirect } = Route.useSearch()
+	const next = safeRedirect(redirect, '/links')
 	const { data: session } = authClient.useSession()
 	const navigate = useNavigate()
 
@@ -64,11 +66,11 @@ function SignUpPage() {
 	const [error, setError] = useState<string | null>(null)
 	const [loading, setLoading] = useState(false)
 
+	// Someone who is signed in already has nothing to do here. Not while the
+	// form creates the account: it then loads the next page itself.
 	useEffect(() => {
-		if (session?.user) {
-			void navigate({ href: safeRedirect(redirect, '/links') })
-		}
-	}, [session, navigate, redirect])
+		if (session?.user && !loading) void navigate({ href: next })
+	}, [session, loading, navigate, next])
 
 	async function handleSubmit(e: React.FormEvent) {
 		e.preventDefault()
@@ -83,20 +85,22 @@ function SignUpPage() {
 				callbackURL: `${window.location.origin}/callback`,
 			})
 
-			if (result.error) {
-				setError(
-					ERROR_MESSAGES[result.error.code ?? ''] ??
-						'Something went wrong. Please try again.'
-				)
+			if (!result.error) {
+				// A full load, and the form stays busy until the page is gone: the
+				// auth client learns of the new session a moment after the answer,
+				// so a page opened inside the app before that looks signed out.
+				loadPage(callbackPath(next))
 				return
 			}
 
-			void navigate({ href: safeRedirect(redirect, '/callback') })
+			setError(
+				ERROR_MESSAGES[result.error.code ?? ''] ??
+					'Something went wrong. Please try again.'
+			)
 		} catch {
 			setError('Something went wrong. Please try again.')
-		} finally {
-			setLoading(false)
 		}
+		setLoading(false)
 	}
 
 	return (
@@ -205,10 +209,7 @@ function SignUpPage() {
 				<div className="h-px flex-1 bg-[#2f2f2f]" />
 			</div>
 
-			<SocialSignIn
-				returnTo={safeRedirect(redirect, '/callback')}
-				disabled={loading}
-			/>
+			<SocialSignIn returnTo={next} disabled={loading} />
 		</div>
 	)
 }

@@ -3,6 +3,7 @@ import { GithubIcon } from '#/components/icons/github'
 import { GoogleIcon } from '#/components/icons/google'
 import { Button } from '#/components/ui/button'
 import { authClient } from '#/lib/auth-client'
+import { callbackPath } from '#/lib/safe-redirect'
 
 const PROVIDERS = [
 	{ id: 'google', label: 'GOOGLE', Icon: GoogleIcon },
@@ -13,9 +14,9 @@ type Provider = (typeof PROVIDERS)[number]['id']
 
 /**
  * The Google and GitHub buttons of the sign-in, sign-up and invite pages.
- * `returnTo` is the path inside this app the provider sends the person back
- * to: pass it through `safeRedirect` when it comes from the URL. `onStart`
- * runs when the person presses a button.
+ * `returnTo` is the path inside this app the person ends on, after the
+ * provider sent them back through `/callback`: pass it through `safeRedirect`
+ * when it comes from the URL. `onStart` runs when the person presses a button.
  */
 export function SocialSignIn({
 	returnTo,
@@ -38,7 +39,7 @@ export function SocialSignIn({
 		const result = await authClient.signIn
 			.social({
 				provider,
-				callbackURL: `${origin}${returnTo}`,
+				callbackURL: `${origin}${callbackPath(returnTo)}`,
 				// Without it, a sign-in the provider does not finish (the person
 				// cancels it) ends on an error page of the API.
 				errorCallbackURL: `${origin}/sign-in?redirect=${encodeURIComponent(returnTo)}`,

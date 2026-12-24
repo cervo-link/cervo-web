@@ -6,8 +6,9 @@ import { Button } from '#/components/ui/button'
 import { Input } from '#/components/ui/input'
 import { Label } from '#/components/ui/label'
 import { authClient } from '#/lib/auth-client'
+import { loadPage } from '#/lib/load-page'
 import { ogImageUrl } from '#/lib/og'
-import { safeRedirect } from '#/lib/safe-redirect'
+import { callbackPath, safeRedirect } from '#/lib/safe-redirect'
 
 const searchSchema = z.object({
 	redirect: z.string().optional(),
@@ -58,6 +59,7 @@ function providerAnswer(code: string | undefined) {
 
 function SignInPage() {
 	const { redirect, error: returnedWith } = Route.useSearch()
+	const next = safeRedirect(redirect, '/links')
 	const { data: session } = authClient.useSession()
 	const navigate = useNavigate()
 
@@ -70,11 +72,11 @@ function SignInPage() {
 	)
 	const [loading, setLoading] = useState(false)
 
+	// Someone who is signed in already has nothing to do here. Not while the
+	// form signs the person in: it then loads the next page itself.
 	useEffect(() => {
-		if (session?.user) {
-			void navigate({ href: safeRedirect(redirect, '/links') })
-		}
-	}, [session, navigate, redirect])
+		if (session?.user && !loading) void navigate({ href: next })
+	}, [session, loading, navigate, next])
 
 	async function handleSubmit(e: React.FormEvent) {
 		e.preventDefault()
@@ -83,26 +85,25 @@ function SignInPage() {
 		setLoading(true)
 
 		try {
-			// No callbackURL: the auth client would load it in full and drop the
-			// page the person asked for. This page goes there itself.
 			const result = await authClient.signIn.email({ email, password })
 
-			if (result.error) {
-				const code = result.error.code
-				setError(
-					code === 'INVALID_EMAIL_OR_PASSWORD'
-						? 'Invalid email or password. If you signed up with Google or GitHub, use those buttons below.'
-						: 'Something went wrong. Please try again.'
-				)
+			if (!result.error) {
+				// A full load, and the form stays busy until the page is gone: the
+				// auth client learns of the new session a moment after the answer,
+				// so a page opened inside the app before that looks signed out.
+				loadPage(callbackPath(next))
 				return
 			}
 
-			void navigate({ href: safeRedirect(redirect, '/callback') })
+			setError(
+				result.error.code === 'INVALID_EMAIL_OR_PASSWORD'
+					? 'Invalid email or password. If you signed up with Google or GitHub, use those buttons below.'
+					: 'Something went wrong. Please try again.'
+			)
 		} catch {
 			setError('Something went wrong. Please try again.')
-		} finally {
-			setLoading(false)
 		}
+		setLoading(false)
 	}
 
 	return (
@@ -198,7 +199,7 @@ function SignInPage() {
 			)}
 
 			<SocialSignIn
-				returnTo={safeRedirect(redirect, '/callback')}
+				returnTo={next}
 				disabled={loading}
 				onStart={() => setProviderError(null)}
 			/>

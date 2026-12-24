@@ -20,3 +20,11 @@ export function safeRedirect(
 
 	return `${url.pathname}${url.search}${url.hash}`
 }
+
+/**
+ * The address a sign-in or a sign-up ends on. `/callback` makes sure the
+ * member exists and then opens `next`, a path inside this app.
+ */
+export function callbackPath(next: string): string {
+	return `/callback?redirect=${encodeURIComponent(next)}`
+}
