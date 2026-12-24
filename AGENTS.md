@@ -81,7 +81,7 @@ Better Auth runs in the API. `authClient` calls `{VITE_API_URL}/api/auth/*`, and
 - `_dashboard.tsx` sends a visitor without a session to `/sign-in?redirect=<the address they asked for>`.
 - Every sign-in and sign-up ends on `/callback?redirect=<path>` (`callbackPath`). It makes sure the member exists (`POST /members/sync`: the API can create a user and fail to create its member) and opens the page asked for, or `/links`. A provider returns there.
 - The email forms load `/callback` in full (`loadPage`) and stay busy until the page is gone. The auth client learns of the new session a moment after the answer, so a dashboard page opened inside the app before that looks signed out. Do not give `authClient.signIn.email` a `callbackURL`: the auth client would load that address itself.
-- Sign-out loads `/sign-in` in full, which drops the cached data of the previous person.
+- Sign-out loads `/sign-in` in full, which drops the cached data of the previous person. `loadPage` also loads a page again when the Back button restores it as it was left (the browser's back/forward cache): that copy still shows the data.
 - A provider sign-in that ends without a session comes back as `/sign-in?error=<code>`. The page says so without showing the code. `account_not_linked` means the email already has an account that does not use this provider: the API does not join the two by email.
 - Account → Discord → CONNECT calls `authClient.linkSocial({ provider: 'discord' })`. The API needs `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET`.
 
@@ -128,6 +128,7 @@ Vitest with jsdom and Testing Library. `vitest.config.ts` is separate from `vite
 - To render a page, call `visit(address)` from `src/tests/app.tsx` and mock `#/lib/auth-client` for the session. It opens the app's own router in the window's history, because a page that keeps state in the URL reads the window's address. See `src/tests/links-page.spec.tsx`.
 - Answer API calls with `stubApi({ 'GET /api/v1/…': () => json(…) })` from the same file. An answer receives the request's `URL` and its `init`. A request that has no answer fails the test, also when the page hides the failed request. Do not call a running API from a spec.
 - `src/tests/setup.ts` runs before every spec: it empties the query cache, takes the page down after each test and replaces the devtools, which cannot be unmounted.
+- A full page load goes through `loadPage` (`src/lib/load-page.ts`). jsdom cannot load a page, so a spec replaces it: `vi.mock('#/lib/load-page', …)`. See `src/tests/sign-out.spec.tsx`.
 - A toast raised while the page mounts is lost in a spec, because the toaster mounts in the same commit. Open the page first, then navigate (`src/tests/account-page.spec.tsx`).
 - Fix a bug by first writing the test that fails because of it.
 
