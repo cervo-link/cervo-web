@@ -23,11 +23,16 @@ export const Route = createFileRoute('/invite/$token')({
 function InvitePage() {
 	const { token } = Route.useParams()
 	const navigate = useNavigate()
-	const { data: session, isPending: isSessionPending } = authClient.useSession()
+	const {
+		data: session,
+		isPending: isSessionPending,
+		error: sessionError,
+	} = authClient.useSession()
 	const {
 		data: inviteData,
 		isPending: isInviteLoading,
 		error: inviteError,
+		refetch: refetchInvite,
 	} = useGetInvitesToken(token)
 	const {
 		mutate: acceptInvite,
@@ -48,6 +53,9 @@ function InvitePage() {
 					toast.success(`Joined workspace as ${result.data.role}`)
 					void navigate({ to: '/links', replace: true })
 				},
+				// An invite can expire or be used while the page is open. Read it
+				// again, so the page says that and not only that joining failed.
+				onError: () => void refetchInvite(),
 			}
 		)
 	}
@@ -64,7 +72,8 @@ function InvitePage() {
 	// is down, too many requests) says nothing about the invite.
 	const isMissing =
 		inviteError instanceof ApiError && inviteError.status === 404
-	if (inviteError && !isMissing) {
+	// A later check that fails does not take away an invite that was loaded.
+	if (inviteError && !isMissing && !invite) {
 		return (
 			<AuthLayout>
 				<div className="space-y-4">
@@ -82,7 +91,7 @@ function InvitePage() {
 		)
 	}
 
-	if (!invite) {
+	if (isMissing || !invite) {
 		return (
 			<AuthLayout>
 				<div className="space-y-4">
@@ -149,9 +158,16 @@ function InvitePage() {
 
 				{!invite.expired && !session?.user && (
 					<div className="space-y-3">
-						<p className="text-sm text-muted-foreground">
-							Sign in to accept this invitation.
-						</p>
+						{sessionError ? (
+							<p role="alert" className="font-mono text-sm text-[#FF4444]">
+								Could not check whether you are signed in. Reload the page, or
+								sign in again.
+							</p>
+						) : (
+							<p className="text-sm text-muted-foreground">
+								Sign in to accept this invitation.
+							</p>
+						)}
 						<Link
 							to="/sign-in"
 							search={{ redirect: `/invite/${token}` }}

@@ -1,70 +1,38 @@
-import { createMemoryHistory, RouterProvider } from '@tanstack/react-router'
-import { fireEvent, render, waitFor, within } from '@testing-library/react'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { queryClient } from '#/integrations/tanstack-query/root-provider'
-import { getRouter } from '#/router'
+import { focusManager } from '@tanstack/react-query'
+import { fireEvent, waitFor } from '@testing-library/react'
+import { beforeEach, expect, it, vi } from 'vitest'
+import { json, stubApi, visit, wait } from './app'
+
+const signedIn = {
+	data: { user: { id: 'user-1', name: 'Ada', email: 'ada@example.com' } },
+	isPending: false,
+	error: null as { status: number } | null,
+}
+
+const session = vi.hoisted(() => ({ current: {} as unknown }))
 
 vi.mock('#/lib/auth-client', () => ({
-	authClient: {
-		useSession: () => ({
-			data: { user: { id: 'user-1', name: 'Ada', email: 'ada@example.com' } },
-			isPending: false,
-			error: null,
-		}),
-	},
+	authClient: { useSession: () => session.current },
 }))
+
+beforeEach(() => {
+	session.current = signedIn
+})
 
 const INVITE = 'GET /api/v1/invites/abc'
 const ACCEPT = 'POST /api/v1/invites/abc/accept'
 
-function json(body: unknown, status = 200) {
-	return new Response(JSON.stringify(body), { status })
+const invite = {
+	workspaceName: 'Design team',
+	inviterName: 'Grace',
+	role: 'editor',
+	expiresAt: '2099-01-01T00:00:00.000Z',
+	expired: false,
 }
 
-const openInvite = () =>
-	json({
-		workspaceName: 'Design team',
-		inviterName: 'Grace',
-		role: 'editor',
-		expiresAt: '2099-01-01T00:00:00.000Z',
-		expired: false,
-	})
+const openInvite = () => json(invite)
 
-/** Answers each API call by method and path, and counts the calls. */
-function stubApi(routes: Record<string, () => Response>) {
-	const calls: string[] = []
-	vi.stubGlobal(
-		'fetch',
-		vi.fn(async (input: string, init?: RequestInit) => {
-			const call = `${init?.method ?? 'GET'} ${new URL(input).pathname}`
-			calls.push(call)
-			const answer = routes[call]
-			if (!answer) throw new Error(`Unexpected request: ${call}`)
-			return answer()
-		})
-	)
-	return (call: string) => calls.filter(made => made === call).length
-}
-
-function visitInvite() {
-	const router = getRouter()
-	router.update({
-		...router.options,
-		history: createMemoryHistory({ initialEntries: ['/invite/abc'] }),
-	})
-	// Its own container: the devtools in the root route cannot unmount.
-	const container = document.body.appendChild(document.createElement('div'))
-	render(<RouterProvider router={router} />, { container })
-	return within(container)
-}
-
-beforeEach(() => {
-	queryClient.clear()
-})
-
-afterEach(() => {
-	vi.unstubAllGlobals()
-})
+const visitInvite = () => visit('/invite/abc')
 
 it('joins the workspace only when the person accepts', async () => {
 	const count = stubApi({
@@ -76,7 +44,7 @@ it('joins the workspace only when the person accepts', async () => {
 	const accept = await page.findByRole('button', { name: 'ACCEPT INVITE' })
 	expect(page.getByText('Design team')).toBeTruthy()
 	// Opening the link is not a decision to join.
-	await new Promise(resolve => setTimeout(resolve, 100))
+	await wait(100)
 	expect(count(ACCEPT)).toBe(0)
 
 	fireEvent.click(accept)
@@ -103,4 +71,53 @@ it('does not call a failed request a missing invite', async () => {
 	const alert = await page.findByRole('alert')
 	expect(alert.textContent).toBe('Rate limit exceeded, retry in 1 minute')
 	expect(page.queryByText('INVITE NOT FOUND')).toBeNull()
+})
+
+it('keeps the invite on the page when a later check of it fails', async () => {
+	let checks = 0
+	stubApi({
+		[INVITE]: () =>
+			checks++ === 0
+				? openInvite()
+				: json({ message: 'Rate limit exceeded, retry in 1 minute' }, 429),
+	})
+
+	const page = visitInvite()
+	await page.findByText('Design team')
+
+	// The window loses the focus and gets it back: the invite is read again.
+	focusManager.setFocused(false)
+	focusManager.setFocused(true)
+	await wait(100)
+	focusManager.setFocused(undefined)
+
+	expect(checks).toBeGreaterThan(1)
+	expect(page.queryByText('Design team')).not.toBeNull()
+	expect(page.queryByText('COULD NOT LOAD THE INVITE')).toBeNull()
+})
+
+it('shows that the invite has expired when that is why joining failed', async () => {
+	let checks = 0
+	stubApi({
+		[INVITE]: () => json({ ...invite, expired: checks++ > 0 }),
+		[ACCEPT]: () => json({ message: 'Invite has expired' }, 400),
+	})
+
+	const page = visitInvite()
+	fireEvent.click(await page.findByRole('button', { name: 'ACCEPT INVITE' }))
+
+	await page.findByText('This invite has expired or has already been used.')
+	expect(page.queryByRole('button', { name: 'ACCEPT INVITE' })).toBeNull()
+})
+
+it('says so when it could not check whether the person is signed in', async () => {
+	session.current = { data: null, isPending: false, error: { status: 503 } }
+	stubApi({ [INVITE]: openInvite })
+
+	const page = visitInvite()
+
+	const alert = await page.findByRole('alert')
+	expect(alert.textContent).toContain(
+		'Could not check whether you are signed in'
+	)
 })
