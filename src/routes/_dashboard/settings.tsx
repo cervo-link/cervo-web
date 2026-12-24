@@ -31,8 +31,14 @@ import {
 	useGetWorkspacesWorkspaceIdMembers,
 	usePostWorkspacesWorkspaceIdMembers,
 } from '#/api/workspaces/workspaces'
-import { Dialog, DialogContent } from '#/components/ui/dialog'
+import {
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogTitle,
+} from '#/components/ui/dialog'
 import { AbilityContext, Can } from '#/lib/ability-context'
+import { errorMessage } from '#/lib/api-client'
 import { clientEnv } from '#/lib/env'
 import { useWorkspace } from '#/lib/workspace-context'
 
@@ -75,15 +81,20 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 function FieldLabel({
 	children,
 	description,
+	htmlFor,
 }: {
 	children: React.ReactNode
 	description?: string
+	htmlFor?: string
 }) {
 	return (
 		<div className="flex flex-col gap-1">
-			<span className="font-mono text-[13px] font-semibold tracking-[0.5px] text-foreground">
+			<label
+				htmlFor={htmlFor}
+				className="font-mono text-[13px] font-semibold tracking-[0.5px] text-foreground"
+			>
 				{children}
-			</span>
+			</label>
 			{description && (
 				<span className="font-mono text-[11px] leading-relaxed text-[#6a6a6a]">
 					{description}
@@ -153,6 +164,7 @@ function MemberRow({
 					<Can I="manage" a="Member">
 						<button
 							type="button"
+							aria-label={`Remove ${member.name ?? member.email ?? 'member'}`}
 							onClick={() => onRemove?.(member.id)}
 							className="flex size-7 items-center justify-center text-[#6a6a6a] transition-colors hover:text-[#FF4444]"
 						>
@@ -257,14 +269,16 @@ function WorkspaceDetails() {
 					toast.success('Member removed.')
 					void refetchMembers()
 				},
-				onError: () => toast.error('Failed to remove member.'),
+				onError: error =>
+					toast.error(errorMessage(error, 'Failed to remove member.')),
 			},
 		})
 
 	const { mutate: inviteMember, isPending: isInviting } =
 		usePostWorkspacesWorkspaceIdMembers({
 			mutation: {
-				onError: () => toast.error('Failed to send invitation.'),
+				onError: error =>
+					toast.error(errorMessage(error, 'Failed to add this member.')),
 			},
 		})
 
@@ -289,7 +303,7 @@ function WorkspaceDetails() {
 			},
 			{
 				onSuccess: () => {
-					toast.success(`Invitation sent to ${submittedEmail}.`)
+					toast.success(`${submittedEmail} was added to the workspace.`)
 					setInviteEmail('')
 					void refetchMembers()
 				},
@@ -304,22 +318,21 @@ function WorkspaceDetails() {
 				workspaceId: workspace.id,
 				data: { email: inviteEmail.trim(), role: inviteRole },
 			})
-			if (result.status === 201) {
-				setInviteLinkUrl(result.data.inviteUrl)
-				setShowInviteLinkDialog(true)
-				setInviteEmail('')
-			} else {
-				toast.error(result.data.message)
-			}
-		} catch {
-			toast.error('Failed to create invite link.')
+			if (result.status !== 201) return
+			setInviteLinkUrl(result.data.inviteUrl)
+			setShowInviteLinkDialog(true)
+			setInviteEmail('')
+		} catch (error) {
+			toast.error(errorMessage(error, 'Failed to create invite link.'))
 		}
 	}
 
 	function handleCopyLink() {
 		if (!inviteLinkUrl) return
-		void navigator.clipboard.writeText(inviteLinkUrl)
-		toast.success('Invite link copied!')
+		navigator.clipboard.writeText(inviteLinkUrl).then(
+			() => toast.success('Invite link copied!'),
+			() => toast.error('Could not copy. Select the link and copy it.')
+		)
 	}
 
 	const { data: integrationsData } = useGetWorkspacesWorkspaceIdIntegrations(
@@ -343,7 +356,10 @@ function WorkspaceDetails() {
 						),
 					})
 				},
-				onError: () => toast.error('Failed to disconnect Discord server.'),
+				onError: error =>
+					toast.error(
+						errorMessage(error, 'Failed to disconnect Discord server.')
+					),
 			},
 		})
 
@@ -361,7 +377,8 @@ function WorkspaceDetails() {
 			})
 			toast.success('Workspace updated.')
 		},
-		onError: () => toast.error('Failed to update workspace.'),
+		onError: error =>
+			toast.error(errorMessage(error, 'Failed to update workspace.')),
 	})
 
 	const { mutate: deleteWorkspace, isPending: isDeleting } = useMutation({
@@ -374,7 +391,8 @@ function WorkspaceDetails() {
 			if (remaining.length > 0) setWorkspace(remaining[0])
 			toast.success('Workspace deleted.')
 		},
-		onError: () => toast.error('Failed to delete workspace.'),
+		onError: error =>
+			toast.error(errorMessage(error, 'Failed to delete workspace.')),
 	})
 
 	if (!workspace) return null
@@ -414,10 +432,14 @@ function WorkspaceDetails() {
 
 						{/* Name */}
 						<div className="flex flex-col gap-2">
-							<FieldLabel description="Displayed to all workspace members.">
+							<FieldLabel
+								htmlFor="workspace-name"
+								description="Displayed to all workspace members."
+							>
 								Workspace Name
 							</FieldLabel>
 							<input
+								id="workspace-name"
 								value={wsName}
 								disabled={
 									workspace.isPersonal || !ability.can('update', 'Workspace')
@@ -430,10 +452,14 @@ function WorkspaceDetails() {
 
 						{/* Description */}
 						<div className="flex flex-col gap-2">
-							<FieldLabel description="A short description of what this workspace is for.">
+							<FieldLabel
+								htmlFor="workspace-description"
+								description="A short description of what this workspace is for."
+							>
 								Description
 							</FieldLabel>
 							<textarea
+								id="workspace-description"
 								value={wsDescription}
 								disabled={
 									workspace.isPersonal || !ability.can('update', 'Workspace')
@@ -513,15 +539,17 @@ function WorkspaceDetails() {
 						)}
 					</div>
 					<Can I="manage" a="Member">
-						<div className="flex gap-2">
+						<div className="flex flex-wrap gap-2">
 							<input
+								type="email"
+								aria-label="Email of the person to invite"
 								value={inviteEmail}
 								onChange={e => setInviteEmail(e.target.value)}
 								onKeyDown={e => {
 									if (e.key === 'Enter') handleInviteMember()
 								}}
 								placeholder="Invite by email..."
-								className="h-11 flex-1 border border-[#2f2f2f] bg-[#141414] px-3.5 font-mono text-[13px] font-medium text-foreground outline-none transition-colors placeholder:text-[#6a6a6a] hover:border-primary focus:border-primary"
+								className="h-11 min-w-48 flex-1 border border-[#2f2f2f] bg-[#141414] px-3.5 font-mono text-[13px] font-medium text-foreground outline-none transition-colors placeholder:text-[#6a6a6a] hover:border-primary focus:border-primary"
 							/>
 							<RoleDropdown value={inviteRole} onChange={setInviteRole} />
 							<button
@@ -553,26 +581,26 @@ function WorkspaceDetails() {
 							showCloseButton={false}
 							className="border-[#2f2f2f] bg-[#0A0A0A] p-0"
 						>
-							<div className="flex flex-col">
+							<div className="flex min-w-0 flex-col">
 								{/* Header */}
 								<div className="flex items-center gap-3 border-b border-[#2f2f2f] px-6 py-5">
 									<div className="flex size-9 items-center justify-center bg-primary/[0.08]">
 										<Link className="size-4 text-primary" />
 									</div>
 									<div className="flex flex-col gap-0.5">
-										<span className="font-mono text-[13px] font-semibold tracking-[0.5px] text-foreground">
+										<DialogTitle className="font-mono text-[13px] font-semibold tracking-[0.5px] text-foreground">
 											Invite Link Ready
-										</span>
-										<span className="font-mono text-[11px] text-[#6a6a6a]">
+										</DialogTitle>
+										<DialogDescription className="font-mono text-[11px] text-[#6a6a6a]">
 											Expires in 7 days · email-bound
-										</span>
+										</DialogDescription>
 									</div>
 								</div>
 
 								{/* Link */}
 								<div className="flex flex-col gap-3 px-6 py-5">
 									<div className="flex gap-2">
-										<div className="flex h-11 flex-1 items-center overflow-hidden border border-[#2f2f2f] bg-[#141414] px-3.5">
+										<div className="flex h-11 min-w-0 flex-1 items-center overflow-hidden border border-[#2f2f2f] bg-[#141414] px-3.5">
 											<span className="truncate font-mono text-[12px] text-[#8a8a8a] select-all">
 												{inviteLinkUrl ?? ''}
 											</span>
