@@ -7,7 +7,7 @@ import {
 import AuthLayout from '#/components/auth-layout'
 import { SocialSignIn } from '#/components/social-sign-in'
 import { Button } from '#/components/ui/button'
-import { errorMessage } from '#/lib/api-client'
+import { ApiError, errorMessage } from '#/lib/api-client'
 import { authClient } from '#/lib/auth-client'
 
 export const Route = createFileRoute('/invite/$token')({
@@ -24,8 +24,11 @@ function InvitePage() {
 	const { token } = Route.useParams()
 	const navigate = useNavigate()
 	const { data: session, isPending: isSessionPending } = authClient.useSession()
-	const { data: inviteData, isPending: isInviteLoading } =
-		useGetInvitesToken(token)
+	const {
+		data: inviteData,
+		isPending: isInviteLoading,
+		error: inviteError,
+	} = useGetInvitesToken(token)
 	const {
 		mutate: acceptInvite,
 		isPending: isAccepting,
@@ -53,6 +56,28 @@ function InvitePage() {
 		return (
 			<AuthLayout>
 				<p className="font-mono text-sm text-muted-foreground">Loading...</p>
+			</AuthLayout>
+		)
+	}
+
+	// Only a 404 means the invite does not exist. Any other failure (the API
+	// is down, too many requests) says nothing about the invite.
+	const isMissing =
+		inviteError instanceof ApiError && inviteError.status === 404
+	if (inviteError && !isMissing) {
+		return (
+			<AuthLayout>
+				<div className="space-y-4">
+					<h1 className="font-heading text-3xl font-bold tracking-tight text-foreground">
+						COULD NOT LOAD THE INVITE
+					</h1>
+					<p role="alert" className="text-sm text-muted-foreground">
+						{errorMessage(
+							inviteError,
+							'Check your connection and reload the page.'
+						)}
+					</p>
+				</div>
 			</AuthLayout>
 		)
 	}
