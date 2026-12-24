@@ -37,9 +37,10 @@ function timeAgo(dateStr: string): string {
 // Every search costs an embedding and a model call at the API. So a search
 // waits until typing stops, and a text is not searched again while its answer
 // is this recent: not when the page is opened again, and not when the same
-// text is typed again.
-// shortcut: a link saved in this time can be missing from a repeated search,
-// mark the searches stale when the page learns that a link became ready
+// text is typed again. For this long after the page saved a link no answer
+// counts as recent, so a search finds the link once it is processed.
+// shortcut: a link saved elsewhere (the bot, another tab) can be missing from
+// a repeated search for this long, refetch when the API can say what changed
 const SEARCH_DELAY_MS = 300
 const SEARCH_FRESH_MS = 60_000
 
@@ -56,6 +57,7 @@ function LinksPage() {
 	const [linkId, setLinkId] = useQueryState('id', parseAsString)
 	const [selectedIndex, setSelectedIndex] = useState(0)
 	const [saveUrl, setSaveUrl] = useState('')
+	const [savedAt, setSavedAt] = useState(0)
 	const inputRef = useRef<HTMLInputElement>(null)
 	const saveInputRef = useRef<HTMLInputElement>(null)
 	const listRef = useRef<HTMLDivElement>(null)
@@ -78,6 +80,7 @@ function LinksPage() {
 	const {
 		data: bookmarksRaw,
 		isFetching,
+		isPaused,
 		error: searchError,
 	} = useGetBookmarks(
 		{
@@ -89,7 +92,8 @@ function LinksPage() {
 		{
 			query: {
 				enabled: searchText.length > 0 && canSearch,
-				staleTime: SEARCH_FRESH_MS,
+				staleTime: () =>
+					Date.now() - savedAt < SEARCH_FRESH_MS ? 0 : SEARCH_FRESH_MS,
 				refetchOnWindowFocus: false,
 				refetchOnReconnect: false,
 			},
@@ -100,11 +104,14 @@ function LinksPage() {
 
 	// Offline, a request waits for the connection instead of failing.
 	const isOffline = !isOnline && !results && !cannotSearch
+	// A paused search has not run. It stays paused for a moment after the
+	// connection is back, because what was saved offline is sent first.
+	const hasNotRun = isPaused && !results
 	// Nothing was searched yet while the member and the workspace are unknown.
 	const isWaiting =
 		!cannotSearch &&
 		!isOffline &&
-		(!canSearch || isFetching || typedText !== searchText)
+		(!canSearch || isFetching || hasNotRun || typedText !== searchText)
 	// A failed search is not "no matches". Results already on the page stay.
 	const searchFailed = isSearching && !isWaiting && !isOffline && !results
 	const failure = memberError ?? (searchFailed ? searchError : null)
@@ -119,6 +126,7 @@ function LinksPage() {
 			{ data: { url, memberId: member.id, workspaceId: workspace.id } },
 			{
 				onSuccess: () => {
+					setSavedAt(Date.now())
 					setSaveUrl('')
 					saveInputRef.current?.focus()
 					toast.success('Link saved!')
@@ -283,7 +291,8 @@ function LinksPage() {
 						</p>
 					)}
 
-					<WorkspaceMissing />
+					{/* One reason at a time: the member's comes first. */}
+					{!failure && <WorkspaceMissing />}
 
 					{isSearching && isOffline && (
 						<output className="py-24 text-center font-mono text-[13px] leading-relaxed text-[#8a8a8a]">

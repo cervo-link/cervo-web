@@ -1,6 +1,9 @@
 import { focusManager, onlineManager } from '@tanstack/react-query'
 import { fireEvent, waitFor } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
+import { getGetBookmarksQueryKey } from '#/api/bookmarks/bookmarks'
+import { getGetMembersMeQueryKey } from '#/api/members/members'
+import { getGetWorkspacesMeQueryKey } from '#/api/workspaces/workspaces'
 import { queryClient } from '#/integrations/tanstack-query/root-provider'
 import { json, never, stubApi, visit, wait } from './app'
 
@@ -28,6 +31,13 @@ const reactReference = {
 	description: 'The React documentation',
 	tags: ['react'],
 	createdAt: '2026-01-01T00:00:00.000Z',
+}
+
+const vueGuide = {
+	...reactReference,
+	id: 'bookmark-2',
+	url: 'https://vuejs.org',
+	title: 'Vue guide',
 }
 
 type Page = ReturnType<typeof visit>
@@ -100,20 +110,53 @@ it('does not search again when the window gets the focus or the connection back'
 it('does not search again for a text it searched a moment ago', async () => {
 	const count = stubApi({
 		...signedIn,
-		'GET /api/v1/bookmarks': () => json([reactReference]),
+		'GET /api/v1/bookmarks': url =>
+			json([
+				url.searchParams.get('text') === 'vue' ? vueGuide : reactReference,
+			]),
 	})
 
 	const page = visit('/links?q=react')
-	await page.findByText('1 result found', undefined, { timeout: 3000 })
+	await page.findByText('React reference', undefined, { timeout: 3000 })
 	typeSearch(page, 'vue')
-	await waitFor(() => expect(count('GET /api/v1/bookmarks')).toBe(2), {
-		timeout: 3000,
-	})
+	await page.findByText('Vue guide', undefined, { timeout: 3000 })
 	typeSearch(page, 'react')
-	// Longer than the delay before a typed text becomes a request.
-	await wait(500)
+	// The answer for "react" is on the page again, so the text was searched.
+	await page.findByText('React reference', undefined, { timeout: 3000 })
 
 	expect(count('GET /api/v1/bookmarks')).toBe(2)
+})
+
+it('searches again for a text after a link was saved', async () => {
+	let saved = false
+	stubApi({
+		...signedIn,
+		'GET /api/v1/bookmarks': url =>
+			json(
+				saved && url.searchParams.get('text') === 'react'
+					? [reactReference]
+					: []
+			),
+		'POST /api/v1/bookmarks': () => {
+			saved = true
+			return json({ id: 'bookmark-1' }, 201)
+		},
+	})
+
+	const page = visit('/links?q=react')
+	await page.findByText('No Matches Found', undefined, { timeout: 3000 })
+	const input = page.getByLabelText('URL to save')
+	fireEvent.change(input, { target: { value: 'https://react.dev' } })
+	fireEvent.keyDown(input, { key: 'Enter' })
+	await waitFor(() => expect(input).toHaveProperty('value', ''))
+	typeSearch(page, 'vue')
+	await waitFor(() =>
+		expect(page.router.state.location.search).toEqual({ q: 'vue' })
+	)
+	await page.findByText('No Matches Found', undefined, { timeout: 3000 })
+	typeSearch(page, 'react')
+
+	await page.findByText('React reference', undefined, { timeout: 3000 })
 })
 
 it('keeps the results and stays quiet when a later check of the member fails', async () => {
@@ -132,7 +175,12 @@ it('keeps the results and stays quiet when a later check of the member fails', a
 
 	await comeBackToTheWindow()
 
-	expect(memberChecks).toBeGreaterThan(1)
+	// The check has failed, not only started.
+	await waitFor(() =>
+		expect(queryClient.getQueryState(getGetMembersMeQueryKey())?.status).toBe(
+			'error'
+		)
+	)
 	expect(page.queryByRole('alert')).toBeNull()
 	expect(page.queryByText('React reference')).not.toBeNull()
 })
@@ -153,7 +201,11 @@ it('keeps the results when a later check of the workspaces fails', async () => {
 
 	await comeBackToTheWindow()
 
-	expect(workspaceChecks).toBeGreaterThan(1)
+	await waitFor(() =>
+		expect(
+			queryClient.getQueryState(getGetWorkspacesMeQueryKey())?.status
+		).toBe('error')
+	)
 	expect(page.queryByRole('alert')).toBeNull()
 	expect(page.queryByText('React reference')).not.toBeNull()
 })
@@ -186,6 +238,74 @@ it('offers to create a workspace to a member who has none', async () => {
 	expect(create.getAttribute('href')).toBe('/workspace')
 })
 
+it('gives one reason when neither the member nor the workspaces can be loaded', async () => {
+	const refused = () => json({ message: 'Valid session is required.' }, 401)
+	stubApi({
+		'GET /api/v1/members/me': refused,
+		'GET /api/v1/workspaces/me': refused,
+	})
+
+	const page = visit('/links?q=react')
+
+	await waitFor(() => {
+		for (const key of [getGetMembersMeQueryKey(), getGetWorkspacesMeQueryKey()])
+			expect(queryClient.getQueryState(key)?.status).toBe('error')
+	})
+	expect(page.getAllByRole('alert')).toHaveLength(1)
+})
+
+it('forgets the workspace when the member is in none any more', async () => {
+	let workspaces = [{ id: 'workspace-1', name: 'Garden', role: 'owner' }]
+	stubApi({
+		...signedIn,
+		'GET /api/v1/workspaces/me': () => json({ workspaces }),
+	})
+
+	const page = visit('/links')
+	await page.findByText('Garden')
+	workspaces = []
+	await comeBackToTheWindow()
+
+	await page.findByText('You are not in a workspace yet.')
+	expect(page.queryByText('Garden')).toBeNull()
+})
+
+it('moves to another workspace when the member left the active one', async () => {
+	let workspaces = [
+		{ id: 'workspace-1', name: 'Garden', role: 'owner' },
+		{ id: 'workspace-2', name: 'Shed', role: 'viewer' },
+	]
+	stubApi({
+		...signedIn,
+		'GET /api/v1/workspaces/me': () => json({ workspaces }),
+	})
+
+	const page = visit('/links')
+	await page.findByText('Garden')
+	workspaces = workspaces.slice(1)
+	await comeBackToTheWindow()
+
+	await page.findByText('Shed')
+	expect(page.queryByText('Garden')).toBeNull()
+})
+
+it('shows the active workspace as the API has it now', async () => {
+	let workspaces = [{ id: 'workspace-1', name: 'Garden', role: 'owner' }]
+	stubApi({
+		...signedIn,
+		'GET /api/v1/workspaces/me': () => json({ workspaces }),
+	})
+
+	const page = visit('/links')
+	await page.findByText('Garden')
+	// Someone else renamed it.
+	workspaces = [{ id: 'workspace-1', name: 'Orchard', role: 'owner' }]
+	await comeBackToTheWindow()
+
+	await page.findByText('Orchard')
+	expect(page.queryByText('Garden')).toBeNull()
+})
+
 it('says it waits for the connection instead of "no matches" when offline', async () => {
 	stubApi(signedIn)
 
@@ -200,6 +320,51 @@ it('says it waits for the connection instead of "no matches" when offline', asyn
 	await page.findByText(/You are offline/, undefined, { timeout: 3000 })
 	expect(page.queryByText('No Matches Found')).toBeNull()
 	expect(page.queryByText('Searching...')).toBeNull()
+})
+
+// When the connection is back TanStack Query first sends what was saved
+// offline and only then runs the searches that waited.
+it('keeps saying "searching" until a search that waited for the connection has run', async () => {
+	let answerSave = (_: Response) => {}
+	stubApi({
+		...signedIn,
+		'GET /api/v1/bookmarks': () => json([reactReference]),
+		'POST /api/v1/bookmarks': () =>
+			new Promise<Response>(resolve => {
+				answerSave = resolve
+			}),
+	})
+
+	const page = visit('/links')
+	const input = await page.findByLabelText('URL to save')
+	fireEvent.change(input, { target: { value: 'https://example.com/a' } })
+	await waitFor(() =>
+		expect(page.getByRole('button', { name: 'Save' })).toHaveProperty(
+			'disabled',
+			false
+		)
+	)
+	onlineManager.setOnline(false)
+	typeSearch(page, 'react')
+	// The typed text has become a request, and the request waits.
+	await waitFor(() =>
+		expect(
+			queryClient
+				.getQueryCache()
+				.findAll({ queryKey: getGetBookmarksQueryKey() })
+				.some(search => search.state.fetchStatus === 'paused')
+		).toBe(true)
+	)
+	fireEvent.keyDown(input, { key: 'Enter' })
+	await page.findByRole('button', { name: 'Saving...' })
+
+	onlineManager.setOnline(true)
+
+	await page.findByText('Searching...')
+	expect(page.queryByText('No Matches Found')).toBeNull()
+
+	answerSave(json({ id: 'bookmark-2' }, 201))
+	await page.findByText('React reference')
 })
 
 it('saves a link once when Enter is pressed twice', async () => {

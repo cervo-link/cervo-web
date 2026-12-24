@@ -1,8 +1,12 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { z } from 'zod'
 import { useGetMembersMe } from '#/api/members/members'
-import { usePostWorkspacesCreate } from '#/api/workspaces/workspaces'
+import {
+	getGetWorkspacesMeQueryKey,
+	usePostWorkspacesCreate,
+} from '#/api/workspaces/workspaces'
 import { Button } from '#/components/ui/button'
 import { Input } from '#/components/ui/input'
 import { Label } from '#/components/ui/label'
@@ -19,6 +23,7 @@ function WorkspacePage() {
 	const [name, setName] = useState('')
 	const [error, setError] = useState<string | null>(null)
 	const navigate = useNavigate()
+	const queryClient = useQueryClient()
 
 	const { data: meResponse } = useGetMembersMe()
 	const meData = meResponse?.status === 200 ? meResponse.data : null
@@ -50,6 +55,8 @@ function WorkspacePage() {
 			await createWorkspace({
 				data: { name: result.data.name, ownerId: meData.member.id },
 			})
+			// The list in the cache still says that the member has no workspace.
+			queryClient.removeQueries({ queryKey: getGetWorkspacesMeQueryKey() })
 			void navigate({ to: '/links' })
 		} catch {
 			setError('Failed to create workspace. Please try again.')
