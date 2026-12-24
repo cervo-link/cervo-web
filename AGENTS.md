@@ -49,7 +49,8 @@ src/
 ├── lib/
 │   ├── api-client.ts  # fetch wrapper for the generated client, ApiError, errorMessage
 │   ├── auth-client.ts # Better Auth client, pointed at the API
-│   ├── safe-redirect.ts
+│   ├── safe-redirect.ts   # safeRedirect, callbackPath
+│   ├── load-page.ts       # a full page load (a spec replaces it)
 │   ├── abilities.ts, ability-context.tsx   # CASL role matrix and <Can>
 │   ├── workspace-context.tsx               # active workspace and its abilities
 │   └── env.ts         # the VITE_* variables, validated with Zod
@@ -66,7 +67,7 @@ src/
 - **Every variable is public.** Only `VITE_*` variables exist and all of them ship to the browser. Do not add a secret. Work that needs one belongs in the API.
 - **The API decides who the caller is.** Session routes take the member from the cookie and ignore a `memberId` or `ownerId` in the request. Do not build a feature on sending someone's id.
 - **A provider identity is linked by the provider's sign-in.** Use `authClient.linkSocial`. Never post a Discord or GitHub user id from the browser: the API refuses it.
-- **A `redirect` parameter goes through `safeRedirect`.** It accepts a path inside the app and nothing else. Navigate to the result with `navigate({ href })`, because the value can carry a search. Do not give `authClient.signIn.email` a `callbackURL`: the auth client then loads that address in full and the `redirect` is lost.
+- **A `redirect` parameter goes through `safeRedirect`.** It accepts a path inside the app and nothing else. Navigate to the result with `navigate({ href })`, because the value can carry a search. A sign-in or a sign-up does not go there itself: it ends on `callbackPath(next)` (see Authentication).
 - **The role check in the UI is a courtesy.** `src/lib/abilities.ts` copies the API's matrix to decide what to offer. The API enforces it. Change both, and both specs, together.
 - **Show the API's reason.** A failed call throws `ApiError` with the status and the API's message. Use `errorMessage(error, fallback)` for toasts and alerts: it gives the API's words for 401 to 499 and the fallback for validation and server errors.
 - **Show only what the API returned.** No sample tags, summaries or names in a screen that displays a person's data.
@@ -78,7 +79,8 @@ Better Auth runs in the API. `authClient` calls `{VITE_API_URL}/api/auth/*`, and
 
 - Sign-in and sign-up: email and password, Google, GitHub.
 - `_dashboard.tsx` sends a visitor without a session to `/sign-in?redirect=<the address they asked for>`.
-- `/callback` runs after a sign-in without `redirect`: it makes sure the member exists (`POST /members/sync`) and opens `/links`.
+- Every sign-in and sign-up ends on `/callback?redirect=<path>` (`callbackPath`). It makes sure the member exists (`POST /members/sync`: the API can create a user and fail to create its member) and opens the page asked for, or `/links`. A provider returns there.
+- The email forms load `/callback` in full (`loadPage`) and stay busy until the page is gone. The auth client learns of the new session a moment after the answer, so a dashboard page opened inside the app before that looks signed out. Do not give `authClient.signIn.email` a `callbackURL`: the auth client would load that address itself.
 - Sign-out loads `/sign-in` in full, which drops the cached data of the previous person.
 - A provider sign-in that ends without a session comes back as `/sign-in?error=<code>`. The page says so without showing the code. `account_not_linked` means the email already has an account that does not use this provider: the API does not join the two by email.
 - Account → Discord → CONNECT calls `authClient.linkSocial({ provider: 'discord' })`. The API needs `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET`.
@@ -100,8 +102,9 @@ Better Auth runs in the API. `authClient` calls `{VITE_API_URL}/api/auth/*`, and
 - Server data: the generated TanStack Query hooks in `src/api`. A 4xx answer is not retried (`retryUnlessClientError`).
 - Search and selection on `/links` live in the URL through `nuqs` (`useQueryState`). Setting a value to `null` removes the parameter.
 - The router parses search values as plain strings (`src/router.tsx`), because the default parser turns a Discord id into a rounded number.
-- Text typed into the search waits 300 ms (`useDebouncedValue`) before it becomes a request, and an answer stays fresh for a minute: every search costs an embedding and a model call. In the minute after the page saved a link no answer counts as fresh, so a repeated search can find the new link.
+- Text typed into the search waits 300 ms (`useDebouncedValue`) before it becomes a request, and an answer stays fresh for a minute: every search costs an embedding and a model call. In the minute after a link was saved in this tab no answer counts as fresh, also when the page was left in between, so a repeated search can find the new link.
 - A page that changes a list another page reads from the cache removes or invalidates that query before it navigates. `/workspace` removes the workspaces list after it creates one: the cached list still says the member has none.
+- A form over data that can change elsewhere keeps only what the person changed (the workspace form of `/settings`). A field they did not touch shows what the API has now, and a save sends only the fields that differ from it: a form that copies the data once sends old values back.
 - A failed check of data that is already on the page does not replace it. Show an error in place of content only when there is no content (`error` and `hasNone` of `useWorkspace`, `WorkspaceMissing`).
 - Offline, TanStack Query pauses a request instead of failing it: no error arrives. A page that would show "nothing found" asks `useIsOnline` first. A request can stay paused for a moment after the connection is back, because changes made offline are sent first: a paused request without data (`isPaused`) has not run.
 
@@ -123,7 +126,7 @@ Vitest with jsdom and Testing Library. `vitest.config.ts` is separate from `vite
 
 - A spec sits next to the code it covers (`safe-redirect.spec.ts`). A spec that renders the route tree lives in `src/tests/`.
 - To render a page, call `visit(address)` from `src/tests/app.tsx` and mock `#/lib/auth-client` for the session. It opens the app's own router in the window's history, because a page that keeps state in the URL reads the window's address. See `src/tests/links-page.spec.tsx`.
-- Answer API calls with `stubApi({ 'GET /api/v1/…': () => json(…) })` from the same file. An answer receives the request's `URL`. A request that has no answer fails the test, also when the page hides the failed request. Do not call a running API from a spec.
+- Answer API calls with `stubApi({ 'GET /api/v1/…': () => json(…) })` from the same file. An answer receives the request's `URL` and its `init`. A request that has no answer fails the test, also when the page hides the failed request. Do not call a running API from a spec.
 - `src/tests/setup.ts` runs before every spec: it empties the query cache, takes the page down after each test and replaces the devtools, which cannot be unmounted.
 - A toast raised while the page mounts is lost in a spec, because the toaster mounts in the same commit. Open the page first, then navigate (`src/tests/account-page.spec.tsx`).
 - Fix a bug by first writing the test that fails because of it.
