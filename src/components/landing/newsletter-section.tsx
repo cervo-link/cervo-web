@@ -1,5 +1,6 @@
 import { Check } from 'lucide-react'
 import { useCallback, useRef, useState } from 'react'
+import { usePostWaitingList } from '#/api/waiting-list/waiting-list'
 import { useScrollAnimation } from './use-scroll-animation'
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -8,7 +9,12 @@ export function NewsletterSection() {
 	const { ref, isVisible } = useScrollAnimation()
 	const [email, setEmail] = useState('')
 	const [error, setError] = useState('')
-	const [submitted, setSubmitted] = useState(false)
+	const {
+		mutate: joinWaitingList,
+		isPending,
+		isSuccess: submitted,
+		reset,
+	} = usePostWaitingList()
 	const timerRef = useRef<ReturnType<typeof setTimeout>>(null)
 
 	const handleSubmit = useCallback(
@@ -26,18 +32,23 @@ export function NewsletterSection() {
 			}
 
 			setError('')
-			setSubmitted(true)
-
-			if (timerRef.current) {
-				clearTimeout(timerRef.current)
-			}
-
-			timerRef.current = setTimeout(() => {
-				setSubmitted(false)
-				setEmail('')
-			}, 3000)
+			joinWaitingList(
+				{ data: { email: email.trim() } },
+				{
+					onSuccess: () => {
+						if (timerRef.current) {
+							clearTimeout(timerRef.current)
+						}
+						timerRef.current = setTimeout(() => {
+							reset()
+							setEmail('')
+						}, 3000)
+					},
+					onError: () => setError('Could not subscribe. Please try again.'),
+				}
+			)
 		},
-		[email]
+		[email, joinWaitingList, reset]
 	)
 
 	return (
@@ -58,6 +69,7 @@ export function NewsletterSection() {
 				<div className="flex w-full flex-col gap-1.5 lg:w-[340px]">
 					<input
 						type="email"
+						aria-label="Your e-mail address"
 						placeholder="Your e-mail address"
 						value={email}
 						onChange={e => {
@@ -70,12 +82,14 @@ export function NewsletterSection() {
 						className={`h-11 w-full rounded-full border bg-[#141414] px-6 font-sans text-sm text-white shadow-[0_4px_4px_rgba(0,0,0,0.05)] outline-none placeholder:text-[#6a6a6a] focus:border-primary ${error ? 'border-red-500' : 'border-[#3f3f3f]'}`}
 					/>
 					{error && (
-						<span className="px-4 font-sans text-xs text-red-500">{error}</span>
+						<span role="alert" className="px-4 font-sans text-xs text-red-500">
+							{error}
+						</span>
 					)}
 				</div>
 				<button
 					type="submit"
-					disabled={submitted}
+					disabled={submitted || isPending}
 					className="relative h-11 w-full overflow-hidden rounded-full bg-primary px-8 font-sans text-sm font-bold text-[#0C0C0C] transition-opacity hover:opacity-90 disabled:opacity-90 lg:w-auto"
 				>
 					<span
