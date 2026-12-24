@@ -1,9 +1,7 @@
-import { focusManager } from '@tanstack/react-query'
-import { RouterProvider } from '@tanstack/react-router'
-import { fireEvent, render, waitFor, within } from '@testing-library/react'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { queryClient } from '#/integrations/tanstack-query/root-provider'
-import { getRouter } from '#/router'
+import { focusManager, onlineManager } from '@tanstack/react-query'
+import { fireEvent, waitFor } from '@testing-library/react'
+import { expect, it, vi } from 'vitest'
+import { json, never, stubApi, visit, wait } from './app'
 
 vi.mock('#/lib/auth-client', () => ({
 	authClient: {
@@ -15,63 +13,37 @@ vi.mock('#/lib/auth-client', () => ({
 	},
 }))
 
-type Answer = () => Response | Promise<Response>
-
-function json(body: unknown, status = 200) {
-	return new Response(JSON.stringify(body), { status })
-}
-
-const never = () => new Promise<Response>(() => {})
-
-const signedIn: Record<string, Answer> = {
+const signedIn = {
 	'GET /api/v1/members/me': () => json({ member: { id: 'member-1' } }),
 	'GET /api/v1/workspaces/me': () =>
 		json({ workspaces: [{ id: 'workspace-1', name: 'Home', role: 'owner' }] }),
 }
 
-/** Answers each API call by method and path, and counts the calls. */
-function stubApi(routes: Record<string, Answer>) {
-	const calls: string[] = []
-	vi.stubGlobal(
-		'fetch',
-		vi.fn(async (input: string, init?: RequestInit) => {
-			const call = `${init?.method ?? 'GET'} ${new URL(input).pathname}`
-			calls.push(call)
-			const answer = routes[call]
-			if (!answer) throw new Error(`Unexpected request: ${call}`)
-			return answer()
-		})
-	)
-	return (call: string) => calls.filter(made => made === call).length
+const reactReference = {
+	id: 'bookmark-1',
+	memberId: 'member-1',
+	url: 'https://react.dev',
+	title: 'React reference',
+	description: 'The React documentation',
+	tags: ['react'],
+	createdAt: '2026-01-01T00:00:00.000Z',
 }
 
-function visit(address: string) {
-	// The search text is URL state read from the window's address, so the
-	// router uses the window's history here and not one in memory.
-	window.history.replaceState(null, '', address)
-	const router = getRouter()
-	// Its own container: the devtools in the root route cannot unmount.
-	const container = document.body.appendChild(document.createElement('div'))
-	render(<RouterProvider router={router} />, { container })
-	return within(container)
+type Page = ReturnType<typeof visit>
+
+function typeSearch(page: Page, text: string) {
+	fireEvent.change(page.getByLabelText('Search your links'), {
+		target: { value: text },
+	})
 }
 
-beforeEach(() => {
-	queryClient.clear()
-	// Node defines a localStorage of its own that does nothing without a file
-	// and hides the one of jsdom. The workspace provider reads and writes it.
-	vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
-	// The sidebar asks whether the screen is narrow; jsdom has no answer.
-	vi.stubGlobal('matchMedia', () => ({
-		matches: false,
-		addEventListener: () => {},
-		removeEventListener: () => {},
-	}))
-})
-
-afterEach(() => {
-	vi.unstubAllGlobals()
-})
+/** The window loses the focus and gets it back: loaded data is checked again. */
+async function comeBackToTheWindow() {
+	focusManager.setFocused(false)
+	focusManager.setFocused(true)
+	await wait(100)
+	focusManager.setFocused(undefined)
+}
 
 it('shows why a search failed instead of "no matches"', async () => {
 	stubApi({
@@ -95,7 +67,7 @@ it('keeps saying "searching" until it knows who is searching', async () => {
 
 	await page.findByText('Searching...')
 	// Longer than the delay before a typed text becomes a request.
-	await new Promise(resolve => setTimeout(resolve, 500))
+	await wait(500)
 	expect(page.queryByText('No Matches Found')).toBeNull()
 	expect(page.queryByText('Searching...')).not.toBeNull()
 })
@@ -103,31 +75,100 @@ it('keeps saying "searching" until it knows who is searching', async () => {
 it('does not search again when the window gets the focus back', async () => {
 	const count = stubApi({
 		...signedIn,
-		'GET /api/v1/bookmarks': () =>
-			json([
-				{
-					id: 'bookmark-1',
-					memberId: 'member-1',
-					url: 'https://react.dev',
-					title: 'React reference',
-					description: 'The React documentation',
-					tags: ['react'],
-					createdAt: '2026-01-01T00:00:00.000Z',
-				},
-			]),
+		'GET /api/v1/bookmarks': () => json([reactReference]),
 	})
 
 	const page = visit('/links?q=react')
 	// The result is on the page, so the search has run and has finished.
 	await page.findByText('React reference', undefined, { timeout: 3000 })
 
-	// The window loses the focus and gets it back.
-	focusManager.setFocused(false)
-	focusManager.setFocused(true)
-	await new Promise(resolve => setTimeout(resolve, 100))
-	focusManager.setFocused(undefined)
+	await comeBackToTheWindow()
 
 	expect(count('GET /api/v1/bookmarks')).toBe(1)
+})
+
+it('does not search again for a text it searched a moment ago', async () => {
+	const count = stubApi({
+		...signedIn,
+		'GET /api/v1/bookmarks': () => json([reactReference]),
+	})
+
+	const page = visit('/links?q=react')
+	await page.findByText('1 result found', undefined, { timeout: 3000 })
+	typeSearch(page, 'vue')
+	await waitFor(() => expect(count('GET /api/v1/bookmarks')).toBe(2), {
+		timeout: 3000,
+	})
+	typeSearch(page, 'react')
+	// Longer than the delay before a typed text becomes a request.
+	await wait(500)
+
+	expect(count('GET /api/v1/bookmarks')).toBe(2)
+})
+
+it('keeps the results and stays quiet when a later check of the member fails', async () => {
+	let memberChecks = 0
+	stubApi({
+		...signedIn,
+		'GET /api/v1/members/me': () =>
+			memberChecks++ === 0
+				? json({ member: { id: 'member-1' } })
+				: json({ message: 'Too many requests' }, 429),
+		'GET /api/v1/bookmarks': () => json([reactReference]),
+	})
+
+	const page = visit('/links?q=react')
+	await page.findByText('React reference', undefined, { timeout: 3000 })
+
+	await comeBackToTheWindow()
+
+	expect(memberChecks).toBeGreaterThan(1)
+	expect(page.queryByRole('alert')).toBeNull()
+	expect(page.queryByText('React reference')).not.toBeNull()
+})
+
+it('says why the workspaces could not be loaded instead of searching for ever', async () => {
+	stubApi({
+		...signedIn,
+		'GET /api/v1/workspaces/me': () =>
+			json({ message: 'You cannot list workspaces' }, 403),
+	})
+
+	const page = visit('/links?q=react')
+
+	const alert = await page.findByRole('alert')
+	expect(alert.textContent).toBe('You cannot list workspaces')
+	expect(page.queryByText('Searching...')).toBeNull()
+})
+
+it('offers to create a workspace to a member who has none', async () => {
+	stubApi({
+		...signedIn,
+		'GET /api/v1/workspaces/me': () => json({ workspaces: [] }),
+	})
+
+	const page = visit('/links?q=react')
+
+	await page.findByText('You are not in a workspace yet.')
+	expect(page.queryByText('Searching...')).toBeNull()
+	const [create] = page.getAllByRole('link', { name: /create a workspace/i })
+	expect(create.getAttribute('href')).toBe('/workspace')
+})
+
+it('says it waits for the connection instead of "no matches" when offline', async () => {
+	stubApi(signedIn)
+
+	const page = visit('/links')
+	// The page knows who is searching, then the connection drops.
+	await waitFor(() =>
+		expect(page.queryByLabelText('URL to save')).not.toBeNull()
+	)
+	onlineManager.setOnline(false)
+	typeSearch(page, 'react')
+
+	await page.findByText(/You are offline/, undefined, { timeout: 3000 })
+	expect(page.queryByText('No Matches Found')).toBeNull()
+	expect(page.queryByText('Searching...')).toBeNull()
 })
 
 it('saves a link once when Enter is pressed twice', async () => {
@@ -146,7 +187,7 @@ it('saves a link once when Enter is pressed twice', async () => {
 	fireEvent.keyDown(input, { key: 'Enter' })
 	await page.findByRole('button', { name: 'Saving...' })
 	fireEvent.keyDown(input, { key: 'Enter' })
-	await new Promise(resolve => setTimeout(resolve, 50))
+	await wait(50)
 
 	expect(count('POST /api/v1/bookmarks')).toBe(1)
 })

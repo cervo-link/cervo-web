@@ -37,6 +37,7 @@ import {
 	DialogDescription,
 	DialogTitle,
 } from '#/components/ui/dialog'
+import { WorkspaceMissing } from '#/components/workspace-missing'
 import { AbilityContext, Can } from '#/lib/ability-context'
 import { errorMessage } from '#/lib/api-client'
 import { clientEnv } from '#/lib/env'
@@ -546,14 +547,10 @@ function WorkspaceDetails() {
 						{!membersError && members.length === 0 && (
 							<div className="h-16 animate-pulse" />
 						)}
-						{!membersError &&
-							members.map(m => (
-								<MemberRow
-									key={m.id}
-									member={m}
-									onRemove={handleRemoveMember}
-								/>
-							))}
+						{/* Members that were loaded stay when a later check fails. */}
+						{members.map(m => (
+							<MemberRow key={m.id} member={m} onRemove={handleRemoveMember} />
+						))}
 					</div>
 					<Can I="manage" a="Member">
 						<div className="flex flex-wrap gap-2">
@@ -696,7 +693,7 @@ function WorkspaceDetails() {
 											})
 										}
 										disabled={isDisconnecting}
-										className="flex h-11 items-center border border-[#3a1a1a] bg-[#0A0A0A] px-4 font-mono text-[11px] font-bold tracking-[0.5px] text-[#FF4444] transition-colors hover:border-[#FF4444] disabled:cursor-not-allowed disabled:opacity-40"
+										className="flex h-11 items-center border border-[#3a1a1a] bg-[#0A0A0A] px-4 font-mono text-[11px] font-bold tracking-[0.5px] text-[#FF4444] outline-none transition-colors hover:border-[#FF4444] focus-visible:border-[#FF4444] disabled:cursor-not-allowed disabled:opacity-40"
 									>
 										{isDisconnecting ? 'DISCONNECTING...' : 'DISCONNECT'}
 									</button>
@@ -706,7 +703,7 @@ function WorkspaceDetails() {
 										onClick={() => {
 											window.location.href = buildDiscordAuthUrl(workspace.id)
 										}}
-										className="flex h-11 items-center border border-sidebar-border bg-[#141414] px-5 font-mono text-[11px] font-bold tracking-[0.5px] text-foreground transition-colors hover:border-primary"
+										className="flex h-11 items-center border border-sidebar-border bg-[#141414] px-5 font-mono text-[11px] font-bold tracking-[0.5px] text-foreground outline-none transition-colors hover:border-primary focus-visible:border-primary"
 									>
 										CONNECT
 									</button>
@@ -772,7 +769,7 @@ function WorkspaceDetails() {
 }
 
 function SettingsPage() {
-	const { workspace } = useWorkspace()
+	const { workspace, error, hasNone } = useWorkspace()
 	const { discord_connected, discord_error } = Route.useSearch()
 	const navigate = useNavigate()
 	const handledRef = useRef(false)
@@ -810,11 +807,11 @@ function SettingsPage() {
 				</p>
 			</div>
 
-			{workspace ? (
-				<WorkspaceDetails key={workspace.id} />
-			) : (
+			{workspace && <WorkspaceDetails key={workspace.id} />}
+			{!workspace && !error && !hasNone && (
 				<div className="h-11 animate-pulse border border-sidebar-border bg-[#141414]" />
 			)}
+			{!workspace && <WorkspaceMissing />}
 		</div>
 	)
 }

@@ -12,13 +12,16 @@ interface WorkspaceContextValue {
 	workspace: GetWorkspacesMe200WorkspacesItem | null
 	setWorkspace: (workspace: GetWorkspacesMe200WorkspacesItem) => void
 	selectAfterRefresh: (id: string) => void
-	isLoading: boolean
+	/** Why the workspaces could not be loaded. Null once they were loaded. */
+	error: unknown
+	/** The workspaces were loaded and the member is in none. */
+	hasNone: boolean
 }
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null)
 
 export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
-	const { data, isLoading } = useGetWorkspacesMe()
+	const { data, error } = useGetWorkspacesMe()
 	const workspaces = data?.status === 200 ? data.data.workspaces : []
 
 	const [workspaceState, setWorkspaceState] =
@@ -74,7 +77,9 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 				workspace: workspaceState,
 				setWorkspace,
 				selectAfterRefresh,
-				isLoading,
+				// A later check that fails does not take away what was loaded.
+				error: data ? null : error,
+				hasNone: !!data && workspaces.length === 0,
 			}}
 		>
 			<AbilityContext.Provider value={ability}>

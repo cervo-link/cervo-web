@@ -47,8 +47,14 @@ function getInitials(name: string): string {
 }
 
 function WorkspaceDropdown() {
-	const { workspaces, workspace, setWorkspace, selectAfterRefresh } =
-		useWorkspace()
+	const {
+		workspaces,
+		workspace,
+		setWorkspace,
+		selectAfterRefresh,
+		error,
+		hasNone,
+	} = useWorkspace()
 	const [open, setOpen] = useState(false)
 	const ref = useRef<HTMLDivElement>(null)
 
@@ -85,12 +91,24 @@ function WorkspaceDropdown() {
 		return () => document.removeEventListener('mousedown', handler)
 	}, [])
 
+	if (!workspace && hasNone) {
+		return (
+			<Link
+				to="/workspace"
+				className="flex h-11 w-full items-center gap-2.5 border border-sidebar-border bg-[#141414] px-4 font-mono text-[13px] font-medium tracking-wide text-foreground no-underline outline-none transition-colors hover:border-primary focus-visible:border-primary"
+			>
+				<Plus className="size-4 text-primary" />
+				Create a workspace
+			</Link>
+		)
+	}
+
 	if (!workspace) {
 		return (
 			<div className="flex h-11 w-full items-center gap-2.5 border border-sidebar-border bg-[#141414] px-4">
 				<Layers className="size-4 text-muted-foreground" />
 				<span className="font-mono text-[13px] font-medium tracking-wide text-muted-foreground">
-					Loading...
+					{error ? 'Workspaces unavailable' : 'Loading...'}
 				</span>
 			</div>
 		)
@@ -101,7 +119,8 @@ function WorkspaceDropdown() {
 			<button
 				type="button"
 				onClick={() => setOpen(o => !o)}
-				className="flex h-11 w-full items-center justify-between gap-2.5 border border-[#00FF88] bg-[#141414] px-4 outline-none transition-colors"
+				aria-expanded={open}
+				className="flex h-11 w-full items-center justify-between gap-2.5 border border-[#00FF88] bg-[#141414] px-4 outline-none transition-colors focus-visible:border-foreground"
 			>
 				<div className="flex items-center gap-2.5">
 					<Layers className="size-4 text-[#00FF88]" />

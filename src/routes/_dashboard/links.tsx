@@ -10,7 +10,9 @@ import { LinkDetailView } from '#/components/LinkDetailView'
 import { LinkListItem } from '#/components/LinkListItem'
 import { Input } from '#/components/ui/input'
 import { Separator } from '#/components/ui/separator'
+import { WorkspaceMissing } from '#/components/workspace-missing'
 import { useDebouncedValue } from '#/hooks/use-debounced-value'
+import { useIsOnline } from '#/hooks/use-is-online'
 import { Can } from '#/lib/ability-context'
 import { errorMessage } from '#/lib/api-client'
 import { useWorkspace } from '#/lib/workspace-context'
@@ -32,8 +34,14 @@ function timeAgo(dateStr: string): string {
 	return formatDistanceToNowStrict(new Date(dateStr), { addSuffix: true })
 }
 
-// Every search costs an embedding at the API, so wait until typing stops.
+// Every search costs an embedding and a model call at the API. So a search
+// waits until typing stops, and a text is not searched again while its answer
+// is this recent: not when the page is opened again, and not when the same
+// text is typed again.
+// shortcut: a link saved in this time can be missing from a repeated search,
+// mark the searches stale when the page learns that a link became ready
 const SEARCH_DELAY_MS = 300
+const SEARCH_FRESH_MS = 60_000
 
 function resultsLabel(isWaiting: boolean, count: number): string {
 	if (isWaiting) return 'Searching...'
@@ -52,16 +60,21 @@ function LinksPage() {
 	const saveInputRef = useRef<HTMLInputElement>(null)
 	const listRef = useRef<HTMLDivElement>(null)
 
-	const { data: membersData, error: memberError } = useGetMembersMe()
-	const { workspace } = useWorkspace()
+	const { data: membersData, error: memberLoadError } = useGetMembersMe()
+	const { workspace, error: workspaceError, hasNone } = useWorkspace()
+	const isOnline = useIsOnline()
 	const member =
 		membersData?.status === 200 ? (membersData.data.member ?? null) : null
+	// A later check that fails does not make a known member unknown.
+	const memberError = member ? null : memberLoadError
 
 	const typedText = searchValue.trim()
 	const searchText = useDebouncedValue(typedText, SEARCH_DELAY_MS)
 	const isSearching = typedText.length > 0
 
 	const canSearch = !!member && !!workspace
+	// No search will run until the page is loaded again or a workspace exists.
+	const cannotSearch = !!memberError || !!workspaceError || hasNone
 	const {
 		data: bookmarksRaw,
 		isFetching,
@@ -76,19 +89,26 @@ function LinksPage() {
 		{
 			query: {
 				enabled: searchText.length > 0 && canSearch,
-				// A search costs an embedding: it runs when the text changes, not
-				// each time the window gets the focus or the network back.
+				staleTime: SEARCH_FRESH_MS,
 				refetchOnWindowFocus: false,
 				refetchOnReconnect: false,
 			},
 		}
 	)
-	// Nothing was searched yet while the member and the workspace are unknown.
-	const isWaiting = isFetching || typedText !== searchText || !canSearch
-	// A failed search is not "no matches".
-	const failure = memberError ?? (isWaiting ? null : searchError)
+	const results = bookmarksRaw?.status === 200 ? bookmarksRaw.data : undefined
+	const bookmarks = results ?? []
 
-	const bookmarks = bookmarksRaw?.status === 200 ? bookmarksRaw.data : []
+	// Offline, a request waits for the connection instead of failing.
+	const isOffline = !isOnline && !results && !cannotSearch
+	// Nothing was searched yet while the member and the workspace are unknown.
+	const isWaiting =
+		!cannotSearch &&
+		!isOffline &&
+		(!canSearch || isFetching || typedText !== searchText)
+	// A failed search is not "no matches". Results already on the page stay.
+	const searchFailed = isSearching && !isWaiting && !isOffline && !results
+	const failure = memberError ?? (searchFailed ? searchError : null)
+	const showsSearch = !failure && !cannotSearch && !isOffline
 
 	const { mutate: saveBookmark, isPending: isSaving } = usePostBookmarks()
 
@@ -249,19 +269,29 @@ function LinksPage() {
 				</div>
 
 				<div className="flex flex-1 flex-col gap-2">
-					{isSearching && failure && (
+					{failure && (
 						<p
 							role="alert"
 							className="py-24 text-center font-mono text-[13px] leading-relaxed text-[#FF4444]"
 						>
 							{errorMessage(
 								failure,
-								'The search failed. Try again in a moment.'
+								memberError
+									? 'Could not load your account. Reload the page to try again.'
+									: 'The search failed. Try again in a moment.'
 							)}
 						</p>
 					)}
 
-					{isSearching && !failure && (
+					<WorkspaceMissing />
+
+					{isSearching && isOffline && (
+						<output className="py-24 text-center font-mono text-[13px] leading-relaxed text-[#8a8a8a]">
+							You are offline. The search runs when the connection is back.
+						</output>
+					)}
+
+					{isSearching && showsSearch && (
 						<span
 							aria-live="polite"
 							className="font-mono text-[11px] font-medium tracking-[0.5px] text-[#6a6a6a]"
@@ -292,22 +322,25 @@ function LinksPage() {
 						</div>
 					)}
 
-					{isSearching && !failure && !isWaiting && bookmarks.length === 0 && (
-						<div className="flex flex-1 flex-col items-center justify-center gap-6 py-24">
-							<SearchX className="size-12 text-primary" />
-							<div className="flex flex-col items-center gap-2">
-								<span className="font-heading text-2xl font-bold text-foreground">
-									No Matches Found
-								</span>
-								<span className="max-w-[400px] text-center font-mono text-[13px] leading-relaxed text-[#8a8a8a]">
-									We couldn't find any links matching your search. Try different
-									keywords or save a new link.
-								</span>
+					{isSearching &&
+						showsSearch &&
+						!isWaiting &&
+						bookmarks.length === 0 && (
+							<div className="flex flex-1 flex-col items-center justify-center gap-6 py-24">
+								<SearchX className="size-12 text-primary" />
+								<div className="flex flex-col items-center gap-2">
+									<span className="font-heading text-2xl font-bold text-foreground">
+										No Matches Found
+									</span>
+									<span className="max-w-[400px] text-center font-mono text-[13px] leading-relaxed text-[#8a8a8a]">
+										We couldn't find any links matching your search. Try
+										different keywords or save a new link.
+									</span>
+								</div>
 							</div>
-						</div>
-					)}
+						)}
 
-					{!isSearching && (
+					{!isSearching && !failure && !cannotSearch && (
 						<div className="flex flex-1 flex-col items-center justify-center gap-6 py-24">
 							<Search className="size-12 text-primary" />
 							<div className="flex flex-col items-center gap-2">
