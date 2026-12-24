@@ -173,6 +173,20 @@ export type GetBookmarks400 = {
 };
 
 /**
+ * The member cannot read links in this workspace
+ */
+export type GetBookmarks403 = {
+  message: string;
+};
+
+/**
+ * Workspace or member not found
+ */
+export type GetBookmarks404 = {
+  message: string;
+};
+
+/**
  * Failed to get bookmarks
  */
 export type GetBookmarks500 = {
@@ -183,6 +197,13 @@ export type GetBookmarks500 = {
  * Retry triggered
  */
 export type PostBookmarksIdRetry200 = {
+  message: string;
+};
+
+/**
+ * The member cannot manage links in this workspace
+ */
+export type PostBookmarksIdRetry403 = {
   message: string;
 };
 
@@ -201,6 +222,13 @@ export type PostBookmarksIdRetry409 = {
 };
 
 export type DeleteBookmarksId200 = {
+  message: string;
+};
+
+/**
+ * The member cannot manage links in this workspace
+ */
+export type DeleteBookmarksId403 = {
   message: string;
 };
 
