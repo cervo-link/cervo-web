@@ -13,7 +13,6 @@ __unconfig*
 todos.json
 mcp-todos.json
 .superpowers
-.agents
 .cta.json
 skills-lock.json
 .vercel
