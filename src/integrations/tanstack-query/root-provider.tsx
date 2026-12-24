@@ -1,6 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { retryUnlessClientError } from '#/lib/api-client'
 
-export const queryClient = new QueryClient()
+export const queryClient = new QueryClient({
+	defaultOptions: { queries: { retry: retryUnlessClientError } },
+})
 
 export function getContext() {
 	return { queryClient }
