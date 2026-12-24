@@ -1,9 +1,9 @@
 import { RouterProvider } from '@tanstack/react-router'
 import { render } from '@testing-library/react'
-import { vi } from 'vitest'
+import { expect, onTestFinished, vi } from 'vitest'
 import { getRouter } from '#/router'
 
-type Answer = () => Response | Promise<Response>
+type Answer = (url: URL) => Response | Promise<Response>
 
 export function json(body: unknown, status = 200) {
 	return new Response(JSON.stringify(body), { status })
@@ -14,18 +14,25 @@ export const never = () => new Promise<Response>(() => {})
 
 /**
  * Answers each API call by method and path. Returns how many times a call
- * was made. A call without an answer fails the request, loudly.
+ * was made. A call without an answer fails the request and then the test:
+ * a page can hide a request that failed.
  */
 export function stubApi(routes: Record<string, Answer>) {
 	const calls: string[] = []
+	const unexpected: string[] = []
+	onTestFinished(() => expect(unexpected).toEqual([]))
 	vi.stubGlobal(
 		'fetch',
 		vi.fn(async (input: string, init?: RequestInit) => {
-			const call = `${init?.method ?? 'GET'} ${new URL(input).pathname}`
+			const url = new URL(input)
+			const call = `${init?.method ?? 'GET'} ${url.pathname}`
 			calls.push(call)
 			const answer = routes[call]
-			if (!answer) throw new Error(`Unexpected request: ${call}`)
-			return answer()
+			if (!answer) {
+				unexpected.push(call)
+				throw new Error(`Unexpected request: ${call}`)
+			}
+			return answer(url)
 		})
 	)
 	return (call: string) => calls.filter(made => made === call).length

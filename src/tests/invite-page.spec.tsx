@@ -1,6 +1,8 @@
 import { focusManager } from '@tanstack/react-query'
 import { fireEvent, waitFor } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
+import { getGetInvitesTokenQueryKey } from '#/api/invites/invites'
+import { queryClient } from '#/integrations/tanstack-query/root-provider'
 import { json, stubApi, visit, wait } from './app'
 
 const signedIn = {
@@ -38,6 +40,14 @@ it('joins the workspace only when the person accepts', async () => {
 	const count = stubApi({
 		[INVITE]: openInvite,
 		[ACCEPT]: () => json({ role: 'editor' }),
+		// Joining opens the links page, which asks who the member is.
+		'GET /api/v1/members/me': () => json({ member: { id: 'member-1' } }),
+		'GET /api/v1/workspaces/me': () =>
+			json({
+				workspaces: [
+					{ id: 'workspace-1', name: 'Design team', role: 'editor' },
+				],
+			}),
 	})
 
 	const page = visitInvite()
@@ -49,7 +59,10 @@ it('joins the workspace only when the person accepts', async () => {
 
 	fireEvent.click(accept)
 
-	await waitFor(() => expect(count(ACCEPT)).toBe(1))
+	await waitFor(() =>
+		expect(page.router.state.location.pathname).toBe('/links')
+	)
+	expect(count(ACCEPT)).toBe(1)
 })
 
 it('says the invite does not exist when the API answers 404', async () => {
@@ -91,7 +104,12 @@ it('keeps the invite on the page when a later check of it fails', async () => {
 	await wait(100)
 	focusManager.setFocused(undefined)
 
-	expect(checks).toBeGreaterThan(1)
+	// The check has failed, not only started.
+	await waitFor(() =>
+		expect(
+			queryClient.getQueryState(getGetInvitesTokenQueryKey('abc'))?.status
+		).toBe('error')
+	)
 	expect(page.queryByText('Design team')).not.toBeNull()
 	expect(page.queryByText('COULD NOT LOAD THE INVITE')).toBeNull()
 })

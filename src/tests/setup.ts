@@ -1,4 +1,4 @@
-import { onlineManager } from '@tanstack/react-query'
+import { focusManager, onlineManager } from '@tanstack/react-query'
 import { cleanup } from '@testing-library/react'
 import { afterEach, beforeEach, vi } from 'vitest'
 import { queryClient } from '#/integrations/tanstack-query/root-provider'
@@ -24,5 +24,7 @@ beforeEach(() => {
 afterEach(() => {
 	cleanup()
 	vi.unstubAllGlobals()
+	// A test that fails half-way leaves these as it set them.
 	onlineManager.setOnline(true)
+	focusManager.setFocused(undefined)
 })
