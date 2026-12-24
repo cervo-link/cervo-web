@@ -127,6 +127,27 @@ it('keeps the results and stays quiet when a later check of the member fails', a
 	expect(page.queryByText('React reference')).not.toBeNull()
 })
 
+it('keeps the results when a later check of the workspaces fails', async () => {
+	let workspaceChecks = 0
+	stubApi({
+		...signedIn,
+		'GET /api/v1/workspaces/me': () =>
+			workspaceChecks++ === 0
+				? signedIn['GET /api/v1/workspaces/me']()
+				: json({ message: 'Too many requests' }, 429),
+		'GET /api/v1/bookmarks': () => json([reactReference]),
+	})
+
+	const page = visit('/links?q=react')
+	await page.findByText('React reference', undefined, { timeout: 3000 })
+
+	await comeBackToTheWindow()
+
+	expect(workspaceChecks).toBeGreaterThan(1)
+	expect(page.queryByRole('alert')).toBeNull()
+	expect(page.queryByText('React reference')).not.toBeNull()
+})
+
 it('says why the workspaces could not be loaded instead of searching for ever', async () => {
 	stubApi({
 		...signedIn,
