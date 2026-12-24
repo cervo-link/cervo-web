@@ -654,14 +654,14 @@ function WorkspaceDetails() {
 			<div className="flex flex-col gap-4">
 				<SectionLabel>INTEGRATIONS</SectionLabel>
 				<div className="border border-[#2f2f2f] bg-[#0A0A0A] divide-y divide-[#2f2f2f]">
-					{/* Discord */}
-					<div className="flex items-center gap-3 p-5">
+					{/* Discord: on a narrow screen the controls go under the text */}
+					<div className="flex flex-wrap items-center gap-3 p-5">
 						<div className="flex size-9 items-center justify-center bg-[#5865F2]">
 							<span className="font-mono text-base font-bold text-white">
 								D
 							</span>
 						</div>
-						<div className="flex flex-1 flex-col gap-0.5">
+						<div className="flex min-w-40 flex-1 flex-col gap-0.5">
 							<span className="font-mono text-[13px] font-semibold tracking-[0.5px] text-foreground">
 								Discord
 							</span>
