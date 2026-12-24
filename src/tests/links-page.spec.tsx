@@ -1,5 +1,5 @@
 import { focusManager, onlineManager } from '@tanstack/react-query'
-import { fireEvent, waitFor } from '@testing-library/react'
+import { act, fireEvent, waitFor } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { getGetBookmarksQueryKey } from '#/api/bookmarks/bookmarks'
 import { getGetMembersMeQueryKey } from '#/api/members/members'
@@ -155,6 +155,32 @@ it('searches again for a text after a link was saved', async () => {
 	)
 	await page.findByText('No Matches Found', undefined, { timeout: 3000 })
 	typeSearch(page, 'react')
+
+	await page.findByText('React reference', undefined, { timeout: 3000 })
+})
+
+it('searches again after a save also when the person left the page in between', async () => {
+	let saved = false
+	stubApi({
+		...signedIn,
+		'GET /api/v1/bookmarks': () => json(saved ? [reactReference] : []),
+		'POST /api/v1/bookmarks': () => {
+			saved = true
+			return json({ id: 'bookmark-1' }, 201)
+		},
+	})
+
+	const page = visit('/links?q=react')
+	await page.findByText('No Matches Found', undefined, { timeout: 3000 })
+	const input = page.getByLabelText('URL to save')
+	fireEvent.change(input, { target: { value: 'https://react.dev' } })
+	fireEvent.keyDown(input, { key: 'Enter' })
+	await waitFor(() => expect(input).toHaveProperty('value', ''))
+	await act(() => page.router.navigate({ to: '/help' }))
+	await page.findByRole('heading', { name: 'Help' })
+	await act(() =>
+		page.router.navigate({ to: '/links', search: { q: 'react' } })
+	)
 
 	await page.findByText('React reference', undefined, { timeout: 3000 })
 })

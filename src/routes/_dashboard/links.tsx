@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { Link2, Search, SearchX, X } from 'lucide-react'
@@ -43,6 +44,9 @@ function timeAgo(dateStr: string): string {
 // a repeated search for this long, refetch when the API can say what changed
 const SEARCH_DELAY_MS = 300
 const SEARCH_FRESH_MS = 60_000
+// When this browser last saved a link. It is kept next to the answers it is
+// compared with, so it is still known after the page was left and opened again.
+const LAST_SAVE = ['links', 'last-save']
 
 function resultsLabel(isWaiting: boolean, count: number): string {
 	if (isWaiting) return 'Searching...'
@@ -57,7 +61,6 @@ function LinksPage() {
 	const [linkId, setLinkId] = useQueryState('id', parseAsString)
 	const [selectedIndex, setSelectedIndex] = useState(0)
 	const [saveUrl, setSaveUrl] = useState('')
-	const [savedAt, setSavedAt] = useState(0)
 	const inputRef = useRef<HTMLInputElement>(null)
 	const saveInputRef = useRef<HTMLInputElement>(null)
 	const listRef = useRef<HTMLDivElement>(null)
@@ -65,6 +68,7 @@ function LinksPage() {
 	const { data: membersData, error: memberLoadError } = useGetMembersMe()
 	const { workspace, error: workspaceError, hasNone } = useWorkspace()
 	const isOnline = useIsOnline()
+	const queryClient = useQueryClient()
 	const member =
 		membersData?.status === 200 ? (membersData.data.member ?? null) : null
 	// A later check that fails does not make a known member unknown.
@@ -92,8 +96,10 @@ function LinksPage() {
 		{
 			query: {
 				enabled: searchText.length > 0 && canSearch,
-				staleTime: () =>
-					Date.now() - savedAt < SEARCH_FRESH_MS ? 0 : SEARCH_FRESH_MS,
+				staleTime: () => {
+					const savedAt = queryClient.getQueryData<number>(LAST_SAVE) ?? 0
+					return Date.now() - savedAt < SEARCH_FRESH_MS ? 0 : SEARCH_FRESH_MS
+				},
 				refetchOnWindowFocus: false,
 				refetchOnReconnect: false,
 			},
@@ -126,7 +132,7 @@ function LinksPage() {
 			{ data: { url, memberId: member.id, workspaceId: workspace.id } },
 			{
 				onSuccess: () => {
-					setSavedAt(Date.now())
+					queryClient.setQueryData(LAST_SAVE, Date.now())
 					setSaveUrl('')
 					saveInputRef.current?.focus()
 					toast.success('Link saved!')
