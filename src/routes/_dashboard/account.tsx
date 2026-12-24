@@ -38,7 +38,7 @@ const LINK_ERRORS: Record<string, string> = {
 	unable_to_link_account:
 		'Discord could not confirm this account. Verify your email on Discord and try again.',
 	link_session_mismatch:
-		'The connection was not finished in the session that started it. Connect again from this page.',
+		'The connection was not finished in the browser and session that started it. Connect again from this page.',
 }
 
 const LINK_FAILED = 'Failed to connect Discord account.'

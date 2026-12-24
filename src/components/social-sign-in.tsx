@@ -30,10 +30,14 @@ export function SocialSignIn({
 		// When it works the browser leaves for the provider. An error answer
 		// (the API has no credentials for this provider) and a request that
 		// fails both stay on this page, so both must be said.
+		const { origin } = window.location
 		const result = await authClient.signIn
 			.social({
 				provider,
-				callbackURL: `${window.location.origin}${returnTo}`,
+				callbackURL: `${origin}${returnTo}`,
+				// Without it, a sign-in the provider does not finish (the person
+				// cancels it) ends on an error page of the API.
+				errorCallbackURL: `${origin}/sign-in?redirect=${encodeURIComponent(returnTo)}`,
 			})
 			.catch(() => ({ error: true }))
 		if (result.error) setFailed(true)

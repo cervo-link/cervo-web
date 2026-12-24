@@ -1,34 +1,46 @@
-import { createMemoryHistory, RouterProvider } from '@tanstack/react-router'
-import { fireEvent, render, within } from '@testing-library/react'
+import { fireEvent } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
-import { getRouter } from '#/router'
+import { visit } from './app'
 
-const social = vi.hoisted(() => vi.fn())
+const { social, signInEmail, signUpEmail } = vi.hoisted(() => ({
+	social: vi.fn(),
+	signInEmail: vi.fn(),
+	signUpEmail: vi.fn(),
+}))
 
 vi.mock('#/lib/auth-client', () => ({
 	authClient: {
 		useSession: () => ({ data: null, isPending: false, error: null }),
-		signIn: { social },
+		signIn: { social, email: signInEmail },
+		signUp: { email: signUpEmail },
 	},
 }))
 
 async function clickGoogleOn(address: string) {
-	const router = getRouter()
-	router.update({
-		...router.options,
-		history: createMemoryHistory({ initialEntries: [address] }),
-	})
-	// Its own container: the devtools in the root route cannot unmount.
-	const container = document.body.appendChild(document.createElement('div'))
-	render(<RouterProvider router={router} />, { container })
-	const page = within(container)
+	const page = visit(address)
 
 	fireEvent.click(await page.findByRole('button', { name: 'GOOGLE' }))
 	return page
 }
 
+/** Fills the email form of the page and sends it. */
+async function submitEmailFormOn(address: string) {
+	const page = visit(address)
+	const password = await page.findByLabelText('PASSWORD')
+	const name = page.queryByLabelText('NAME')
+	if (name) fireEvent.change(name, { target: { value: 'Ada' } })
+	fireEvent.change(page.getByLabelText('EMAIL'), {
+		target: { value: 'ada@example.com' },
+	})
+	fireEvent.change(password, { target: { value: 'a-long-password' } })
+	const form = password.closest('form')
+	if (!form) throw new Error('The password field is not in a form')
+	fireEvent.submit(form)
+	return page
+}
+
 beforeEach(() => {
-	social.mockReset()
+	for (const call of [social, signInEmail, signUpEmail]) call.mockReset()
 	social.mockResolvedValue({ data: { redirect: true }, error: null })
 })
 
@@ -44,6 +56,8 @@ it.each([
 	expect(social).toHaveBeenCalledWith({
 		provider: 'google',
 		callbackURL: `${window.location.origin}${path}`,
+		// A sign-in the provider did not finish comes back to this app too.
+		errorCallbackURL: `${window.location.origin}/sign-in?redirect=${encodeURIComponent(path)}`,
 	})
 })
 
@@ -64,5 +78,51 @@ it('says so when the request to start the sign-in fails', async () => {
 
 	expect((await page.findByRole('alert')).textContent).toContain(
 		'not available right now'
+	)
+})
+
+it('says so when the provider sends the person back without signing in', async () => {
+	const page = visit('/sign-in?redirect=%2Fcallback&error=access_denied')
+
+	expect((await page.findByRole('alert')).textContent).toContain(
+		'The sign-in was not completed'
+	)
+})
+
+it('says so when the email sign-in request fails', async () => {
+	signInEmail.mockRejectedValue(new TypeError('Failed to fetch'))
+
+	const page = await submitEmailFormOn('/sign-in')
+
+	expect((await page.findByRole('alert')).textContent).toBe(
+		'Something went wrong. Please try again.'
+	)
+})
+
+it('says so when the sign-up request fails', async () => {
+	signUpEmail.mockRejectedValue(new TypeError('Failed to fetch'))
+
+	const page = await submitEmailFormOn('/sign-up')
+
+	expect((await page.findByRole('alert')).textContent).toBe(
+		'Something went wrong. Please try again.'
+	)
+})
+
+it('tells a person that the email already has an account', async () => {
+	// The code and the message Better Auth sends for a taken email.
+	signUpEmail.mockResolvedValue({
+		data: null,
+		error: {
+			status: 422,
+			code: 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL',
+			message: 'User already exists. Use another email.',
+		},
+	})
+
+	const page = await submitEmailFormOn('/sign-up')
+
+	expect((await page.findByRole('alert')).textContent).toBe(
+		'An account with this email already exists.'
 	)
 })

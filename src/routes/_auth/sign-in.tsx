@@ -11,6 +11,8 @@ import { safeRedirect } from '#/lib/safe-redirect'
 
 const searchSchema = z.object({
 	redirect: z.string().optional(),
+	// Added by the API when a provider sign-in comes back without a session.
+	error: z.string().optional(),
 })
 
 export const Route = createFileRoute('/_auth/sign-in')({
@@ -46,7 +48,7 @@ export const Route = createFileRoute('/_auth/sign-in')({
 })
 
 function SignInPage() {
-	const { redirect } = Route.useSearch()
+	const { redirect, error: providerError } = Route.useSearch()
 	const { data: session } = authClient.useSession()
 	const navigate = useNavigate()
 
@@ -176,6 +178,12 @@ function SignInPage() {
 				</span>
 				<div className="h-px flex-1 bg-[#2f2f2f]" />
 			</div>
+
+			{providerError && (
+				<p role="alert" className="font-mono text-[11px] text-destructive">
+					The sign-in was not completed. Try again, or sign in another way.
+				</p>
+			)}
 
 			<SocialSignIn
 				returnTo={safeRedirect(redirect, '/callback')}

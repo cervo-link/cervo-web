@@ -45,9 +45,12 @@ export const Route = createFileRoute('/_auth/sign-up')({
 	component: SignUpPage,
 })
 
+// By the error code of Better Auth: its message for the same error changes
+// between versions.
 const ERROR_MESSAGES: Record<string, string> = {
-	'User already exists': 'An account with this email already exists.',
 	USER_ALREADY_EXISTS: 'An account with this email already exists.',
+	USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL:
+		'An account with this email already exists.',
 }
 
 function SignUpPage() {
@@ -81,9 +84,9 @@ function SignUpPage() {
 			})
 
 			if (result.error) {
-				const message = result.error.message ?? ''
 				setError(
-					ERROR_MESSAGES[message] ?? 'Something went wrong. Please try again.'
+					ERROR_MESSAGES[result.error.code ?? ''] ??
+						'Something went wrong. Please try again.'
 				)
 				return
 			}
