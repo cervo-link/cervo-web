@@ -1,4 +1,4 @@
-import { fireEvent } from '@testing-library/react'
+import { fireEvent, waitFor } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { visit } from './app'
 
@@ -87,6 +87,52 @@ it('says so when the provider sends the person back without signing in', async (
 	expect((await page.findByRole('alert')).textContent).toContain(
 		'The sign-in was not completed'
 	)
+})
+
+it('says that the email already has an account when the provider sign-in was refused for it', async () => {
+	const page = visit('/sign-in?error=account_not_linked')
+
+	expect((await page.findByRole('alert')).textContent).toBe(
+		'This email already has an account. Sign in the way you used before.'
+	)
+})
+
+// What the provider sent back describes one attempt.
+it('drops the answer of the provider when the person signs in with a password', async () => {
+	signInEmail.mockResolvedValue({
+		data: null,
+		error: { status: 401, code: 'INVALID_EMAIL_OR_PASSWORD' },
+	})
+
+	const page = await submitEmailFormOn('/sign-in?error=access_denied')
+
+	await page.findByText(/Invalid email or password/)
+	expect(page.getAllByRole('alert')).toHaveLength(1)
+})
+
+it('drops the answer of the provider when the person tries a provider again', async () => {
+	social.mockResolvedValue({ data: null, error: { status: 404 } })
+
+	const page = await clickGoogleOn('/sign-in?error=access_denied')
+
+	await page.findByText(/not available right now/)
+	expect(page.getAllByRole('alert')).toHaveLength(1)
+})
+
+// The auth client loads a callbackURL in full. That would drop the page the
+// person asked for, so the page goes there itself.
+it('goes to the page the person asked for after an email sign-in', async () => {
+	signInEmail.mockResolvedValue({ data: { user: { id: 'u' } }, error: null })
+
+	const page = await submitEmailFormOn('/sign-in?redirect=%2Fpricing')
+
+	await waitFor(() =>
+		expect(page.router.state.location.pathname).toBe('/pricing')
+	)
+	expect(signInEmail).toHaveBeenCalledWith({
+		email: 'ada@example.com',
+		password: 'a-long-password',
+	})
 })
 
 it('says so when the email sign-in request fails', async () => {

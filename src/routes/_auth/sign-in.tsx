@@ -47,14 +47,27 @@ export const Route = createFileRoute('/_auth/sign-in')({
 	component: SignInPage,
 })
 
+// What the API adds to the address when a provider sign-in comes back without
+// a session. The value itself is never shown.
+function providerAnswer(code: string | undefined) {
+	if (!code) return null
+	if (code === 'account_not_linked')
+		return 'This email already has an account. Sign in the way you used before.'
+	return 'The sign-in was not completed. Try again, or sign in another way.'
+}
+
 function SignInPage() {
-	const { redirect, error: providerError } = Route.useSearch()
+	const { redirect, error: returnedWith } = Route.useSearch()
 	const { data: session } = authClient.useSession()
 	const navigate = useNavigate()
 
 	const [email, setEmail] = useState('')
 	const [password, setPassword] = useState('')
 	const [error, setError] = useState<string | null>(null)
+	// It describes one attempt, so it goes when the next one starts.
+	const [providerError, setProviderError] = useState(() =>
+		providerAnswer(returnedWith)
+	)
 	const [loading, setLoading] = useState(false)
 
 	useEffect(() => {
@@ -66,14 +79,13 @@ function SignInPage() {
 	async function handleSubmit(e: React.FormEvent) {
 		e.preventDefault()
 		setError(null)
+		setProviderError(null)
 		setLoading(true)
 
 		try {
-			const result = await authClient.signIn.email({
-				email,
-				password,
-				callbackURL: `${window.location.origin}/callback`,
-			})
+			// No callbackURL: the auth client would load it in full and drop the
+			// page the person asked for. This page goes there itself.
+			const result = await authClient.signIn.email({ email, password })
 
 			if (result.error) {
 				const code = result.error.code
@@ -181,13 +193,14 @@ function SignInPage() {
 
 			{providerError && (
 				<p role="alert" className="font-mono text-[11px] text-destructive">
-					The sign-in was not completed. Try again, or sign in another way.
+					{providerError}
 				</p>
 			)}
 
 			<SocialSignIn
 				returnTo={safeRedirect(redirect, '/callback')}
 				disabled={loading}
+				onStart={() => setProviderError(null)}
 			/>
 		</div>
 	)

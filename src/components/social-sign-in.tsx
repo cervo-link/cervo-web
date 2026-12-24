@@ -14,18 +14,22 @@ type Provider = (typeof PROVIDERS)[number]['id']
 /**
  * The Google and GitHub buttons of the sign-in, sign-up and invite pages.
  * `returnTo` is the path inside this app the provider sends the person back
- * to: pass it through `safeRedirect` when it comes from the URL.
+ * to: pass it through `safeRedirect` when it comes from the URL. `onStart`
+ * runs when the person presses a button.
  */
 export function SocialSignIn({
 	returnTo,
 	disabled,
+	onStart,
 }: {
 	returnTo: string
 	disabled?: boolean
+	onStart?: () => void
 }) {
 	const [failed, setFailed] = useState(false)
 
 	async function signInWith(provider: Provider) {
+		onStart?.()
 		setFailed(false)
 		// When it works the browser leaves for the provider. An error answer
 		// (the API has no credentials for this provider) and a request that
