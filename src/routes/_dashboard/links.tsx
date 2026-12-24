@@ -52,7 +52,7 @@ function LinksPage() {
 	const saveInputRef = useRef<HTMLInputElement>(null)
 	const listRef = useRef<HTMLDivElement>(null)
 
-	const { data: membersData } = useGetMembersMe()
+	const { data: membersData, error: memberError } = useGetMembersMe()
 	const { workspace } = useWorkspace()
 	const member =
 		membersData?.status === 200 ? (membersData.data.member ?? null) : null
@@ -61,7 +61,12 @@ function LinksPage() {
 	const searchText = useDebouncedValue(typedText, SEARCH_DELAY_MS)
 	const isSearching = typedText.length > 0
 
-	const { data: bookmarksRaw, isFetching } = useGetBookmarks(
+	const canSearch = !!member && !!workspace
+	const {
+		data: bookmarksRaw,
+		isFetching,
+		error: searchError,
+	} = useGetBookmarks(
 		{
 			workspaceId: workspace?.id ?? '',
 			memberId: member?.id ?? '',
@@ -70,11 +75,18 @@ function LinksPage() {
 		},
 		{
 			query: {
-				enabled: searchText.length > 0 && !!member && !!workspace,
+				enabled: searchText.length > 0 && canSearch,
+				// A search costs an embedding: it runs when the text changes, not
+				// each time the window gets the focus or the network back.
+				refetchOnWindowFocus: false,
+				refetchOnReconnect: false,
 			},
 		}
 	)
-	const isWaiting = isFetching || typedText !== searchText
+	// Nothing was searched yet while the member and the workspace are unknown.
+	const isWaiting = isFetching || typedText !== searchText || !canSearch
+	// A failed search is not "no matches".
+	const failure = memberError ?? (isWaiting ? null : searchError)
 
 	const bookmarks = bookmarksRaw?.status === 200 ? bookmarksRaw.data : []
 
@@ -82,7 +94,7 @@ function LinksPage() {
 
 	function handleSave() {
 		const url = saveUrl.trim()
-		if (!url || !member || !workspace) return
+		if (!url || !member || !workspace || isSaving) return
 		saveBookmark(
 			{ data: { url, memberId: member.id, workspaceId: workspace.id } },
 			{
@@ -237,7 +249,19 @@ function LinksPage() {
 				</div>
 
 				<div className="flex flex-1 flex-col gap-2">
-					{isSearching && (
+					{isSearching && failure && (
+						<p
+							role="alert"
+							className="py-24 text-center font-mono text-[13px] leading-relaxed text-[#FF4444]"
+						>
+							{errorMessage(
+								failure,
+								'The search failed. Try again in a moment.'
+							)}
+						</p>
+					)}
+
+					{isSearching && !failure && (
 						<span
 							aria-live="polite"
 							className="font-mono text-[11px] font-medium tracking-[0.5px] text-[#6a6a6a]"
@@ -268,7 +292,7 @@ function LinksPage() {
 						</div>
 					)}
 
-					{isSearching && !isWaiting && bookmarks.length === 0 && (
+					{isSearching && !failure && !isWaiting && bookmarks.length === 0 && (
 						<div className="flex flex-1 flex-col items-center justify-center gap-6 py-24">
 							<SearchX className="size-12 text-primary" />
 							<div className="flex flex-col items-center gap-2">
