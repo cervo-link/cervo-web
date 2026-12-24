@@ -1,4 +1,5 @@
-import { createFileRoute, Outlet } from '@tanstack/react-router'
+import { createFileRoute, Outlet, useRouter } from '@tanstack/react-router'
+import { useEffect } from 'react'
 import { AppSidebar } from '#/components/AppSidebar'
 import {
 	SidebarInset,
@@ -14,9 +15,24 @@ export const Route = createFileRoute('/_dashboard')({
 })
 
 function DashboardLayout() {
-	const { isPending } = authClient.useSession()
+	const { data: session, isPending } = authClient.useSession()
+	const router = useRouter()
+	const signedOut = !isPending && !session
 
-	if (isPending) {
+	// The API refuses every call without a session. This only spares the
+	// visitor a dashboard that cannot load anything.
+	// An effect and not <Navigate>: that component navigates again on every
+	// render, and by then the current location is the sign-in page itself.
+	useEffect(() => {
+		if (!signedOut) return
+		void router.navigate({
+			to: '/sign-in',
+			search: { redirect: router.state.location.href },
+			replace: true,
+		})
+	}, [signedOut, router])
+
+	if (isPending || !session) {
 		return (
 			<div className="flex h-screen items-center justify-center bg-background">
 				<span className="font-mono text-sm text-muted-foreground">
@@ -25,12 +41,6 @@ function DashboardLayout() {
 			</div>
 		)
 	}
-
-	// TODO: restore auth guard
-	// if (!session) {
-	// 	void navigate({ to: "/sign-in" });
-	// 	return null;
-	// }
 
 	return (
 		<WorkspaceProvider>

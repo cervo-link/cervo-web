@@ -8,6 +8,7 @@ import { Input } from '#/components/ui/input'
 import { Label } from '#/components/ui/label'
 import { authClient } from '#/lib/auth-client'
 import { ogImageUrl } from '#/lib/og'
+import { safeRedirect } from '#/lib/safe-redirect'
 
 const searchSchema = z.object({
 	redirect: z.string().optional(),
@@ -57,9 +58,9 @@ function SignInPage() {
 
 	useEffect(() => {
 		if (session?.user) {
-			void navigate({ to: '/links' })
+			void navigate({ href: safeRedirect(redirect, '/links') })
 		}
-	}, [session, navigate])
+	}, [session, navigate, redirect])
 
 	async function handleSubmit(e: React.FormEvent) {
 		e.preventDefault()
@@ -83,24 +84,16 @@ function SignInPage() {
 				return
 			}
 
-			const safeRedirect = redirect?.startsWith('/') ? redirect : '/callback'
-			void navigate({ to: safeRedirect })
+			void navigate({ href: safeRedirect(redirect, '/callback') })
 		} finally {
 			setLoading(false)
 		}
 	}
 
-	function handleGoogle() {
+	function signInWith(provider: 'google' | 'github') {
 		void authClient.signIn.social({
-			provider: 'google',
-			callbackURL: `${window.location.origin}${redirect ?? '/callback'}`,
-		})
-	}
-
-	function handleGithub() {
-		void authClient.signIn.social({
-			provider: 'github',
-			callbackURL: `${window.location.origin}${redirect ?? '/callback'}`,
+			provider,
+			callbackURL: `${window.location.origin}${safeRedirect(redirect, '/callback')}`,
 		})
 	}
 
@@ -156,7 +149,9 @@ function SignInPage() {
 				</div>
 
 				{error && (
-					<p className="font-mono text-[11px] text-destructive">{error}</p>
+					<p role="alert" className="font-mono text-[11px] text-destructive">
+						{error}
+					</p>
 				)}
 
 				<Button
@@ -170,7 +165,11 @@ function SignInPage() {
 
 			<p className="text-center font-mono text-[11px] text-[#6a6a6a]">
 				Don&apos;t have an account?{' '}
-				<Link to="/sign-up" className="text-primary hover:underline">
+				<Link
+					to="/sign-up"
+					search={{ redirect }}
+					className="text-primary hover:underline"
+				>
 					Sign up
 				</Link>
 			</p>
@@ -189,7 +188,7 @@ function SignInPage() {
 					type="button"
 					variant="outline"
 					size="lg"
-					onClick={handleGoogle}
+					onClick={() => signInWith('google')}
 					disabled={loading}
 					className="h-11 w-full border-sidebar-border text-foreground hover:border-primary hover:bg-transparent hover:text-foreground"
 				>
@@ -203,7 +202,7 @@ function SignInPage() {
 					type="button"
 					variant="outline"
 					size="lg"
-					onClick={handleGithub}
+					onClick={() => signInWith('github')}
 					disabled={loading}
 					className="h-11 w-full border-sidebar-border text-foreground hover:border-primary hover:bg-transparent hover:text-foreground"
 				>

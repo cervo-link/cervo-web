@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import {
 	ChevronDown,
 	ChevronUp,
@@ -164,7 +164,6 @@ function WorkspaceDropdown() {
 
 export function AppSidebar() {
 	const { data: session } = authClient.useSession()
-	const navigate = useNavigate()
 	const userName = session?.user?.name ?? 'User'
 	const initials = getInitials(userName)
 	const firstFocusRef = useRef<HTMLDivElement>(null)
@@ -227,9 +226,9 @@ export function AppSidebar() {
 			</SidebarContent>
 
 			<SidebarFooter className="px-5 pb-8">
-				<button
-					type="button"
-					className="flex items-center gap-3 border border-transparent px-2 py-2.5 outline-none transition-colors focus-visible:border-primary"
+				<Link
+					to="/account"
+					className="flex items-center gap-3 border border-transparent px-2 py-2.5 no-underline outline-none transition-colors hover:border-primary focus-visible:border-primary"
 				>
 					<Avatar className="size-8">
 						<AvatarFallback className="bg-sidebar-accent font-mono text-xs font-bold text-foreground">
@@ -239,14 +238,16 @@ export function AppSidebar() {
 					<span className="font-mono text-[11px] tracking-wide text-muted-foreground">
 						{userName}
 					</span>
-				</button>
+				</Link>
 				<button
 					type="button"
 					onClick={async () => {
 						try {
 							await authClient.signOut()
 						} finally {
-							void navigate({ to: '/sign-in' })
+							// A full load drops the cached data of this user, so the
+							// next person on this browser never sees it.
+							window.location.assign('/sign-in')
 						}
 					}}
 					className="flex h-11 w-full items-center gap-2.5 border border-transparent px-2 font-mono text-xs tracking-wide text-muted-foreground outline-none transition-colors hover:border-primary hover:text-foreground focus-visible:border-primary"

@@ -1,0 +1,19 @@
+const APP = 'http://app.invalid'
+
+/**
+ * A path inside this app, or the fallback. The value comes from the URL, so
+ * it is parsed the way a browser would: `//host`, `/\host` and a tab in the
+ * middle all lead to another site.
+ */
+export function safeRedirect(
+	redirect: string | undefined,
+	fallback: string
+): string {
+	if (!redirect?.startsWith('/')) return fallback
+	if (!URL.canParse(redirect, APP)) return fallback
+
+	const url = new URL(redirect, APP)
+	if (url.origin !== APP) return fallback
+
+	return `${url.pathname}${url.search}${url.hash}`
+}
