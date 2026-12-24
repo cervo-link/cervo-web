@@ -3,7 +3,7 @@ import { render } from '@testing-library/react'
 import { expect, onTestFinished, vi } from 'vitest'
 import { getRouter } from '#/router'
 
-type Answer = (url: URL) => Response | Promise<Response>
+type Answer = (url: URL, init?: RequestInit) => Response | Promise<Response>
 
 export function json(body: unknown, status = 200) {
 	return new Response(JSON.stringify(body), { status })
@@ -15,7 +15,10 @@ export const never = () => new Promise<Response>(() => {})
 /**
  * Answers each API call by method and path. Returns how many times a call
  * was made. A call without an answer fails the request and then the test:
- * a page can hide a request that failed.
+ * a page can hide a request that failed. The page is taken down after its
+ * test, which also stops the requests a query would repeat. Code that waits
+ * and then calls the API from a page that is gone is not covered: such a call
+ * goes to the stub of the test that runs then.
  */
 export function stubApi(routes: Record<string, Answer>) {
 	const calls: string[] = []
@@ -32,7 +35,7 @@ export function stubApi(routes: Record<string, Answer>) {
 				unexpected.push(call)
 				throw new Error(`Unexpected request: ${call}`)
 			}
-			return answer(url)
+			return answer(url, init)
 		})
 	)
 	return (call: string) => calls.filter(made => made === call).length
