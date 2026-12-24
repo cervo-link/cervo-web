@@ -1,5 +1,5 @@
 import { focusManager } from '@tanstack/react-query'
-import { fireEvent } from '@testing-library/react'
+import { fireEvent, waitFor } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { json, never, stubApi, visit, wait } from './app'
 
@@ -98,4 +98,45 @@ it('offers to create a workspace to a member who has none', async () => {
 	const page = visit('/settings')
 
 	await page.findByText('You are not in a workspace yet.')
+})
+
+it('saves only what the person changed when the workspace changed elsewhere', async () => {
+	let team = {
+		id: 'workspace-1',
+		name: 'Garden',
+		description: null,
+		isPublic: true,
+		role: 'owner',
+		isPersonal: false,
+	}
+	const sent: unknown[] = []
+	stubApi({
+		...ownerOfATeam,
+		'GET /api/v1/workspaces/me': () => json({ workspaces: [team] }),
+		'PATCH /api/v1/workspaces/workspace-1': (_url, init) => {
+			sent.push(JSON.parse(String(init?.body)))
+			return json({ workspace: { ...team, description: 'About plants' } })
+		},
+	})
+
+	const page = visit('/settings')
+	await page.findByDisplayValue('Garden')
+	// Another owner renames the workspace and makes it private.
+	team = { ...team, name: 'Orchard', isPublic: false }
+	focusManager.setFocused(false)
+	focusManager.setFocused(true)
+	await wait(100)
+	focusManager.setFocused(undefined)
+
+	// A field the person did not touch shows what the API has now.
+	await page.findByDisplayValue('Orchard')
+	const save = page.getByRole('button', { name: 'SAVE CHANGES' })
+	expect(save).toHaveProperty('disabled', true)
+
+	fireEvent.change(page.getByLabelText('Description'), {
+		target: { value: 'About plants' },
+	})
+	fireEvent.click(save)
+
+	await waitFor(() => expect(sent).toEqual([{ description: 'About plants' }]))
 })

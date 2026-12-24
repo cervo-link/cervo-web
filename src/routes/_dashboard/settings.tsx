@@ -251,11 +251,11 @@ function RoleDropdown({
 function WorkspaceDetails() {
 	const { workspace, setWorkspace, workspaces } = useWorkspace()
 	const ability = useAbility(AbilityContext)
-	const [wsName, setWsName] = useState(workspace?.name ?? '')
-	const [wsDescription, setWsDescription] = useState(
-		workspace?.description ?? ''
-	)
-	const [wsIsPublic, setWsIsPublic] = useState(workspace?.isPublic ?? false)
+	// What the person changed and has not saved. A field they did not touch
+	// shows what the API has now, so a save never sends an old value back.
+	const [nameDraft, setNameDraft] = useState<string | null>(null)
+	const [descriptionDraft, setDescriptionDraft] = useState<string | null>(null)
+	const [isPublicDraft, setIsPublicDraft] = useState<boolean | null>(null)
 	const [inviteEmail, setInviteEmail] = useState('')
 	const [inviteRole, setInviteRole] = useState<'viewer' | 'editor'>('viewer')
 	const queryClient = useQueryClient()
@@ -375,6 +375,9 @@ function WorkspaceDetails() {
 			patchWorkspacesWorkspaceId(workspace?.id ?? '', data),
 		onSuccess: async result => {
 			if (result.status !== 200) return
+			setNameDraft(null)
+			setDescriptionDraft(null)
+			setIsPublicDraft(null)
 			setWorkspace({
 				...result.data.workspace,
 				role: workspace?.role ?? 'viewer',
@@ -404,6 +407,9 @@ function WorkspaceDetails() {
 
 	if (!workspace) return null
 
+	const wsName = nameDraft ?? workspace.name
+	const wsDescription = descriptionDraft ?? workspace.description ?? ''
+	const wsIsPublic = isPublicDraft ?? workspace.isPublic
 	const nameChanged = wsName.trim() !== workspace.name
 	const descriptionChanged =
 		(wsDescription.trim() || null) !== workspace.description
@@ -451,7 +457,7 @@ function WorkspaceDetails() {
 								disabled={
 									workspace.isPersonal || !ability.can('update', 'Workspace')
 								}
-								onChange={e => setWsName(e.target.value)}
+								onChange={e => setNameDraft(e.target.value)}
 								placeholder="Workspace name..."
 								className="h-11 border border-[#2f2f2f] bg-[#141414] px-3.5 font-mono text-[13px] font-medium text-foreground outline-none transition-colors placeholder:text-[#6a6a6a] disabled:cursor-not-allowed disabled:opacity-50 hover:border-primary focus:border-primary disabled:hover:border-[#2f2f2f]"
 							/>
@@ -471,7 +477,7 @@ function WorkspaceDetails() {
 								disabled={
 									workspace.isPersonal || !ability.can('update', 'Workspace')
 								}
-								onChange={e => setWsDescription(e.target.value)}
+								onChange={e => setDescriptionDraft(e.target.value)}
 								placeholder="Optional description..."
 								rows={3}
 								className="resize-none border border-[#2f2f2f] bg-[#141414] px-3.5 py-3 font-mono text-[13px] font-medium text-foreground outline-none transition-colors placeholder:text-[#6a6a6a] disabled:cursor-not-allowed disabled:opacity-50 hover:border-primary focus:border-primary disabled:hover:border-[#2f2f2f]"
@@ -493,7 +499,7 @@ function WorkspaceDetails() {
 								disabled={
 									workspace.isPersonal || !ability.can('update', 'Workspace')
 								}
-								onClick={() => setWsIsPublic(v => !v)}
+								onClick={() => setIsPublicDraft(!wsIsPublic)}
 								className={`flex h-11 shrink-0 items-center gap-2 border px-4 font-mono text-[11px] font-bold tracking-[0.5px] outline-none transition-colors focus-visible:border-foreground disabled:cursor-not-allowed disabled:opacity-50 ${
 									wsIsPublic
 										? 'border-primary bg-primary/[0.06] text-primary hover:bg-primary/[0.12]'
