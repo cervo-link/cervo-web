@@ -1,4 +1,5 @@
 import { createRouter as createTanStackRouter } from '@tanstack/react-router'
+import { NotFound, RouteError } from './components/route-fallbacks'
 import { getContext } from './integrations/tanstack-query/root-provider'
 import { routeTree } from './routeTree.gen'
 
@@ -35,6 +36,8 @@ export function getRouter() {
 		defaultPreloadStaleTime: 0,
 		parseSearch,
 		stringifySearch,
+		defaultNotFoundComponent: NotFound,
+		defaultErrorComponent: RouteError,
 	})
 
 	return router
