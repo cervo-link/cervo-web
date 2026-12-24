@@ -1,6 +1,7 @@
 import { focusManager, onlineManager } from '@tanstack/react-query'
 import { fireEvent, waitFor } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
+import { queryClient } from '#/integrations/tanstack-query/root-provider'
 import { json, never, stubApi, visit, wait } from './app'
 
 vi.mock('#/lib/auth-client', () => ({
@@ -72,7 +73,7 @@ it('keeps saying "searching" until it knows who is searching', async () => {
 	expect(page.queryByText('Searching...')).not.toBeNull()
 })
 
-it('does not search again when the window gets the focus back', async () => {
+it('does not search again when the window gets the focus or the connection back', async () => {
 	const count = stubApi({
 		...signedIn,
 		'GET /api/v1/bookmarks': () => json([reactReference]),
@@ -81,8 +82,17 @@ it('does not search again when the window gets the focus back', async () => {
 	const page = visit('/links?q=react')
 	// The result is on the page, so the search has run and has finished.
 	await page.findByText('React reference', undefined, { timeout: 3000 })
+	// As if the answer were more than a minute old: only an old answer is
+	// one that the focus or the connection would fetch again.
+	await queryClient.invalidateQueries({
+		queryKey: ['/api/v1/bookmarks'],
+		refetchType: 'none',
+	})
 
 	await comeBackToTheWindow()
+	onlineManager.setOnline(false)
+	onlineManager.setOnline(true)
+	await wait(100)
 
 	expect(count('GET /api/v1/bookmarks')).toBe(1)
 })
