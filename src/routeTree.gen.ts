@@ -14,7 +14,6 @@ import { Route as DashboardRouteImport } from './routes/_dashboard'
 import { Route as AuthRouteImport } from './routes/_auth'
 import { Route as LandingIndexRouteImport } from './routes/_landing/index'
 import { Route as InviteTokenRouteImport } from './routes/invite.$token'
-import { Route as DiscordIdentityCallbackRouteImport } from './routes/discord.identity-callback'
 import { Route as DiscordCallbackRouteImport } from './routes/discord.callback'
 import { Route as ApiOgRouteImport } from './routes/api.og'
 import { Route as LandingTermsRouteImport } from './routes/_landing/terms'
@@ -53,11 +52,6 @@ const LandingIndexRoute = LandingIndexRouteImport.update({
 const InviteTokenRoute = InviteTokenRouteImport.update({
   id: '/invite/$token',
   path: '/invite/$token',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DiscordIdentityCallbackRoute = DiscordIdentityCallbackRouteImport.update({
-  id: '/discord/identity-callback',
-  path: '/discord/identity-callback',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DiscordCallbackRoute = DiscordCallbackRouteImport.update({
@@ -165,7 +159,6 @@ export interface FileRoutesByFullPath {
   '/terms': typeof LandingTermsRoute
   '/api/og': typeof ApiOgRoute
   '/discord/callback': typeof DiscordCallbackRoute
-  '/discord/identity-callback': typeof DiscordIdentityCallbackRoute
   '/invite/$token': typeof InviteTokenRoute
 }
 export interface FileRoutesByTo {
@@ -187,7 +180,6 @@ export interface FileRoutesByTo {
   '/terms': typeof LandingTermsRoute
   '/api/og': typeof ApiOgRoute
   '/discord/callback': typeof DiscordCallbackRoute
-  '/discord/identity-callback': typeof DiscordIdentityCallbackRoute
   '/invite/$token': typeof InviteTokenRoute
 }
 export interface FileRoutesById {
@@ -212,7 +204,6 @@ export interface FileRoutesById {
   '/_landing/terms': typeof LandingTermsRoute
   '/api/og': typeof ApiOgRoute
   '/discord/callback': typeof DiscordCallbackRoute
-  '/discord/identity-callback': typeof DiscordIdentityCallbackRoute
   '/invite/$token': typeof InviteTokenRoute
   '/_landing/': typeof LandingIndexRoute
 }
@@ -237,7 +228,6 @@ export interface FileRouteTypes {
     | '/terms'
     | '/api/og'
     | '/discord/callback'
-    | '/discord/identity-callback'
     | '/invite/$token'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -259,7 +249,6 @@ export interface FileRouteTypes {
     | '/terms'
     | '/api/og'
     | '/discord/callback'
-    | '/discord/identity-callback'
     | '/invite/$token'
   id:
     | '__root__'
@@ -283,7 +272,6 @@ export interface FileRouteTypes {
     | '/_landing/terms'
     | '/api/og'
     | '/discord/callback'
-    | '/discord/identity-callback'
     | '/invite/$token'
     | '/_landing/'
   fileRoutesById: FileRoutesById
@@ -294,7 +282,6 @@ export interface RootRouteChildren {
   LandingRoute: typeof LandingRouteWithChildren
   ApiOgRoute: typeof ApiOgRoute
   DiscordCallbackRoute: typeof DiscordCallbackRoute
-  DiscordIdentityCallbackRoute: typeof DiscordIdentityCallbackRoute
   InviteTokenRoute: typeof InviteTokenRoute
 }
 
@@ -333,13 +320,6 @@ declare module '@tanstack/react-router' {
       path: '/invite/$token'
       fullPath: '/invite/$token'
       preLoaderRoute: typeof InviteTokenRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/discord/identity-callback': {
-      id: '/discord/identity-callback'
-      path: '/discord/identity-callback'
-      fullPath: '/discord/identity-callback'
-      preLoaderRoute: typeof DiscordIdentityCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/discord/callback': {
@@ -529,7 +509,6 @@ const rootRouteChildren: RootRouteChildren = {
   LandingRoute: LandingRouteWithChildren,
   ApiOgRoute: ApiOgRoute,
   DiscordCallbackRoute: DiscordCallbackRoute,
-  DiscordIdentityCallbackRoute: DiscordIdentityCallbackRoute,
   InviteTokenRoute: InviteTokenRoute,
 }
 export const routeTree = rootRouteImport
