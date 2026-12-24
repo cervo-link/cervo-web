@@ -15,9 +15,11 @@ export const Route = createFileRoute('/_dashboard')({
 })
 
 function DashboardLayout() {
-	const { data: session, isPending } = authClient.useSession()
+	const { data: session, isPending, error, refetch } = authClient.useSession()
 	const router = useRouter()
-	const signedOut = !isPending && !session
+	// A check that failed says nothing about the session: only a clean
+	// "no session" answer sends the visitor to sign in.
+	const signedOut = !isPending && !session && !error
 
 	// The API refuses every call without a session. This only spares the
 	// visitor a dashboard that cannot load anything.
@@ -31,6 +33,23 @@ function DashboardLayout() {
 			replace: true,
 		})
 	}, [signedOut, router])
+
+	if (error && !session) {
+		return (
+			<div className="flex h-screen flex-col items-center justify-center gap-4 bg-background px-6 text-center">
+				<p role="alert" className="font-mono text-sm text-muted-foreground">
+					Could not check your session. Check your connection and try again.
+				</p>
+				<button
+					type="button"
+					onClick={() => void refetch()}
+					className="h-11 border border-sidebar-border px-5 font-mono text-[11px] font-bold tracking-[0.5px] text-foreground outline-none transition-colors hover:border-primary focus-visible:border-primary"
+				>
+					TRY AGAIN
+				</button>
+			</div>
+		)
+	}
 
 	if (isPending || !session) {
 		return (
