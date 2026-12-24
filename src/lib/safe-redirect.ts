@@ -14,6 +14,9 @@ export function safeRedirect(
 
 	const url = new URL(redirect, APP)
 	if (url.origin !== APP) return fallback
+	// "/.//host" stays on this origin here, but its resolved path is "//host":
+	// navigating to that would leave the app.
+	if (url.pathname.startsWith('//')) return fallback
 
 	return `${url.pathname}${url.search}${url.hash}`
 }

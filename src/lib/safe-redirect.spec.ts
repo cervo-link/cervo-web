@@ -20,6 +20,11 @@ describe('safeRedirect', () => {
 		'/\t/evil.example',
 		'//',
 		'javascript:alert(1)',
+		// Paths that only become "//host" once the dot segment is resolved.
+		'/.//evil.example',
+		'/a/..//evil.example',
+		'/%2e//evil.example',
+		'/./\\evil.example',
 	])('falls back for %j', value => {
 		expect(safeRedirect(value, '/callback')).toBe('/callback')
 	})
