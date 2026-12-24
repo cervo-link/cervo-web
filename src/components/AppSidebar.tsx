@@ -262,13 +262,11 @@ export function AppSidebar() {
 				<button
 					type="button"
 					onClick={async () => {
-						try {
-							await authClient.signOut()
-						} finally {
-							// A full load drops the cached data of this user, so the
-							// next person on this browser never sees it.
-							loadPage('/sign-in')
-						}
+						// Also when the request fails: a full load drops the cached
+						// data of this user, so the next person on this browser never
+						// sees it.
+						await authClient.signOut().catch(() => {})
+						loadPage('/sign-in')
 					}}
 					className="flex h-11 w-full items-center gap-2.5 border border-transparent px-2 font-mono text-xs tracking-wide text-muted-foreground outline-none transition-colors hover:border-primary hover:text-foreground focus-visible:border-primary"
 				>
