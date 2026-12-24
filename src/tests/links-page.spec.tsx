@@ -48,7 +48,6 @@ function typeSearch(page: Page, text: string) {
 	})
 }
 
-/** The window loses the focus and gets it back: loaded data is checked again. */
 it('shows why a search failed instead of "no matches"', async () => {
 	stubApi({
 		...signedIn,
@@ -176,6 +175,64 @@ it('searches again after a save also when the person left the page in between', 
 	)
 
 	await page.findByText('React reference', undefined, { timeout: 3000 })
+})
+
+it('searches again after a save that was answered when the person had left the page', async () => {
+	let saved = false
+	let answerSave = (_: Response) => {}
+	stubApi({
+		...signedIn,
+		'GET /api/v1/bookmarks': () => json(saved ? [reactReference] : []),
+		'POST /api/v1/bookmarks': () =>
+			new Promise<Response>(resolve => {
+				answerSave = resolve
+			}),
+	})
+
+	const page = visit('/links?q=react')
+	await page.findByText('No Matches Found', undefined, { timeout: 3000 })
+	const input = page.getByLabelText('URL to save')
+	fireEvent.change(input, { target: { value: 'https://react.dev' } })
+	fireEvent.keyDown(input, { key: 'Enter' })
+	await act(() => page.router.navigate({ to: '/help' }))
+	await page.findByRole('heading', { name: 'Help' })
+	saved = true
+	answerSave(json({ id: 'bookmark-1' }, 201))
+	// The person learns of the save on the page they are on.
+	await page.findByText('Link saved!')
+	await act(() =>
+		page.router.navigate({ to: '/links', search: { q: 'react' } })
+	)
+
+	await page.findByText('React reference', undefined, { timeout: 3000 })
+})
+
+it('says that a save failed also when the person had left the page', async () => {
+	let answerSave = (_: Response) => {}
+	stubApi({
+		...signedIn,
+		'POST /api/v1/bookmarks': () =>
+			new Promise<Response>(resolve => {
+				answerSave = resolve
+			}),
+	})
+
+	const page = visit('/links')
+	const input = await page.findByLabelText('URL to save')
+	fireEvent.change(input, { target: { value: 'https://example.com/a' } })
+	await waitFor(() =>
+		expect(page.getByRole('button', { name: 'Save' })).toHaveProperty(
+			'disabled',
+			false
+		)
+	)
+	fireEvent.keyDown(input, { key: 'Enter' })
+	await page.findByRole('button', { name: 'Saving...' })
+	await act(() => page.router.navigate({ to: '/help' }))
+	await page.findByRole('heading', { name: 'Help' })
+	answerSave(json({ message: 'You are not a member of this workspace' }, 403))
+
+	await page.findByText('You are not a member of this workspace')
 })
 
 it('keeps the results and stays quiet when a later check of the member fails', async () => {

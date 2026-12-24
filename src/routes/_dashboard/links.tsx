@@ -123,7 +123,24 @@ function LinksPage() {
 	const failure = memberError ?? (searchFailed ? searchError : null)
 	const showsSearch = !failure && !cannotSearch && !isOffline
 
-	const { mutate: saveBookmark, isPending: isSaving } = usePostBookmarks()
+	const { mutate: saveBookmark, isPending: isSaving } = usePostBookmarks({
+		mutation: {
+			// Here and not in `handleSave`: these run also when the person left
+			// the page before the save was answered.
+			onSuccess: () => {
+				queryClient.setQueryData(LAST_SAVE, Date.now())
+				toast.success('Link saved!')
+			},
+			onError: error => {
+				toast.error(
+					errorMessage(
+						error,
+						'Failed to save link. Check the address and try again.'
+					)
+				)
+			},
+		},
+	})
 
 	function handleSave() {
 		const url = saveUrl.trim()
@@ -132,18 +149,8 @@ function LinksPage() {
 			{ data: { url, memberId: member.id, workspaceId: workspace.id } },
 			{
 				onSuccess: () => {
-					queryClient.setQueryData(LAST_SAVE, Date.now())
 					setSaveUrl('')
 					saveInputRef.current?.focus()
-					toast.success('Link saved!')
-				},
-				onError: error => {
-					toast.error(
-						errorMessage(
-							error,
-							'Failed to save link. Check the address and try again.'
-						)
-					)
 				},
 			}
 		)
