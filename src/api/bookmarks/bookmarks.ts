@@ -35,7 +35,9 @@ import type {
   GetBookmarksParams,
   PostBookmarks201,
   PostBookmarks400,
+  PostBookmarks403,
   PostBookmarks404,
+  PostBookmarks409,
   PostBookmarks500,
   PostBookmarksBody,
   PostBookmarksIdRetry200,
@@ -63,9 +65,19 @@ export type postBookmarksResponse400 = {
   status: 400
 }
 
+export type postBookmarksResponse403 = {
+  data: PostBookmarks403
+  status: 403
+}
+
 export type postBookmarksResponse404 = {
   data: PostBookmarks404
   status: 404
+}
+
+export type postBookmarksResponse409 = {
+  data: PostBookmarks409
+  status: 409
 }
 
 export type postBookmarksResponse500 = {
@@ -76,7 +88,7 @@ export type postBookmarksResponse500 = {
 export type postBookmarksResponseSuccess = (postBookmarksResponse201) & {
   headers: Headers;
 };
-export type postBookmarksResponseError = (postBookmarksResponse400 | postBookmarksResponse404 | postBookmarksResponse500) & {
+export type postBookmarksResponseError = (postBookmarksResponse400 | postBookmarksResponse403 | postBookmarksResponse404 | postBookmarksResponse409 | postBookmarksResponse500) & {
   headers: Headers;
 };
 
@@ -105,7 +117,7 @@ export const postBookmarks = async (postBookmarksBody: PostBookmarksBody, option
 
 
 
-export const getPostBookmarksMutationOptions = <TError = PostBookmarks400 | PostBookmarks404 | PostBookmarks500,
+export const getPostBookmarksMutationOptions = <TError = PostBookmarks400 | PostBookmarks403 | PostBookmarks404 | PostBookmarks409 | PostBookmarks500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postBookmarks>>, TError,{data: PostBookmarksBody}, TContext>, request?: SecondParameter<typeof apiClient>}
 ): UseMutationOptions<Awaited<ReturnType<typeof postBookmarks>>, TError,{data: PostBookmarksBody}, TContext> => {
 
@@ -134,9 +146,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type PostBookmarksMutationResult = NonNullable<Awaited<ReturnType<typeof postBookmarks>>>
     export type PostBookmarksMutationBody = PostBookmarksBody
-    export type PostBookmarksMutationError = PostBookmarks400 | PostBookmarks404 | PostBookmarks500
+    export type PostBookmarksMutationError = PostBookmarks400 | PostBookmarks403 | PostBookmarks404 | PostBookmarks409 | PostBookmarks500
 
-    export const usePostBookmarks = <TError = PostBookmarks400 | PostBookmarks404 | PostBookmarks500,
+    export const usePostBookmarks = <TError = PostBookmarks400 | PostBookmarks403 | PostBookmarks404 | PostBookmarks409 | PostBookmarks500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postBookmarks>>, TError,{data: PostBookmarksBody}, TContext>, request?: SecondParameter<typeof apiClient>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof postBookmarks>>,

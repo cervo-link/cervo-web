@@ -16,6 +16,44 @@ export type GetHealth200 = {
   message: GetHealth200Message;
 };
 
+export type PostWaitingListBody = {
+  /** @pattern ^(?!\.)(?!.*\.\.)([A-Za-z0-9_'+\-\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$ */
+  email: string;
+  allowPromoEmails?: boolean;
+};
+
+/**
+ * Email already registered
+ */
+export type PostWaitingList200 = {
+  message: string;
+};
+
+/**
+ * Successfully joined the waiting list
+ */
+export type PostWaitingList201 = {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  email: string;
+  allowPromoEmails: boolean;
+  createdAt: string;
+};
+
+/**
+ * Invalid request body
+ */
+export type PostWaitingList400 = {
+  message: string;
+};
+
+/**
+ * Internal server error
+ */
+export type PostWaitingList500 = {
+  message: string;
+};
+
 export type PostBookmarksBodySource = typeof PostBookmarksBodySource[keyof typeof PostBookmarksBodySource];
 
 
@@ -51,9 +89,23 @@ export type PostBookmarks400 = {
 };
 
 /**
+ * The member cannot save links in this workspace
+ */
+export type PostBookmarks403 = {
+  message: string;
+};
+
+/**
  * Workspace or member not found
  */
 export type PostBookmarks404 = {
+  message: string;
+};
+
+/**
+ * The workspace already holds this link
+ */
+export type PostBookmarks409 = {
   message: string;
 };
 
@@ -826,6 +878,13 @@ export type PostMembersMeIdentities201Identity = {
  */
 export type PostMembersMeIdentities201 = {
   identity: PostMembersMeIdentities201Identity;
+};
+
+/**
+ * The session user has not signed in with this provider account
+ */
+export type PostMembersMeIdentities403 = {
+  message: string;
 };
 
 /**
