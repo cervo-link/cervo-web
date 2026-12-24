@@ -1,11 +1,11 @@
-import { focusManager, onlineManager } from '@tanstack/react-query'
+import { onlineManager } from '@tanstack/react-query'
 import { act, fireEvent, waitFor } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { getGetBookmarksQueryKey } from '#/api/bookmarks/bookmarks'
 import { getGetMembersMeQueryKey } from '#/api/members/members'
 import { getGetWorkspacesMeQueryKey } from '#/api/workspaces/workspaces'
 import { queryClient } from '#/integrations/tanstack-query/root-provider'
-import { json, never, stubApi, visit, wait } from './app'
+import { comeBackToTheWindow, json, never, stubApi, visit, wait } from './app'
 
 vi.mock('#/lib/auth-client', () => ({
 	authClient: {
@@ -49,13 +49,6 @@ function typeSearch(page: Page, text: string) {
 }
 
 /** The window loses the focus and gets it back: loaded data is checked again. */
-async function comeBackToTheWindow() {
-	focusManager.setFocused(false)
-	focusManager.setFocused(true)
-	await wait(100)
-	focusManager.setFocused(undefined)
-}
-
 it('shows why a search failed instead of "no matches"', async () => {
 	stubApi({
 		...signedIn,

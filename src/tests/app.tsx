@@ -1,3 +1,4 @@
+import { focusManager } from '@tanstack/react-query'
 import { RouterProvider } from '@tanstack/react-router'
 import { render } from '@testing-library/react'
 import { expect, onTestFinished, vi } from 'vitest'
@@ -55,4 +56,12 @@ export function visit(address: string) {
 /** Lets pending requests and timers of the page run. */
 export function wait(ms: number) {
 	return new Promise(resolve => setTimeout(resolve, ms))
+}
+
+/** Makes the page check its data again, as when a person comes back to it. */
+export async function comeBackToTheWindow() {
+	focusManager.setFocused(false)
+	focusManager.setFocused(true)
+	await wait(100)
+	focusManager.setFocused(undefined)
 }

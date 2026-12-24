@@ -1,7 +1,6 @@
-import { focusManager } from '@tanstack/react-query'
 import { fireEvent, waitFor } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
-import { json, never, stubApi, visit, wait } from './app'
+import { comeBackToTheWindow, json, never, stubApi, visit, wait } from './app'
 
 vi.mock('#/lib/auth-client', () => ({
 	authClient: {
@@ -64,10 +63,7 @@ it('keeps the members on the page when a later check of them fails', async () =>
 	await page.findByText('Grace')
 
 	// The window loses the focus and gets it back: the list is read again.
-	focusManager.setFocused(false)
-	focusManager.setFocused(true)
-	await wait(100)
-	focusManager.setFocused(undefined)
+	await comeBackToTheWindow()
 
 	expect(checks).toBeGreaterThan(1)
 	expect(page.queryByText('Grace')).not.toBeNull()
@@ -101,21 +97,24 @@ it('offers to create a workspace to a member who has none', async () => {
 })
 
 it('saves only what the person changed when the workspace changed elsewhere', async () => {
+	const LIST = 'GET /api/v1/workspaces/me'
 	let team = {
 		id: 'workspace-1',
 		name: 'Garden',
-		description: null,
+		description: null as string | null,
 		isPublic: true,
 		role: 'owner',
 		isPersonal: false,
 	}
 	const sent: unknown[] = []
-	stubApi({
+	const calls = stubApi({
 		...ownerOfATeam,
-		'GET /api/v1/workspaces/me': () => json({ workspaces: [team] }),
+		[LIST]: () => json({ workspaces: [team] }),
 		'PATCH /api/v1/workspaces/workspace-1': (_url, init) => {
-			sent.push(JSON.parse(String(init?.body)))
-			return json({ workspace: { ...team, description: 'About plants' } })
+			const changes = JSON.parse(String(init?.body))
+			sent.push(changes)
+			team = { ...team, ...changes }
+			return json({ workspace: team })
 		},
 	})
 
@@ -123,10 +122,7 @@ it('saves only what the person changed when the workspace changed elsewhere', as
 	await page.findByDisplayValue('Garden')
 	// Another owner renames the workspace and makes it private.
 	team = { ...team, name: 'Orchard', isPublic: false }
-	focusManager.setFocused(false)
-	focusManager.setFocused(true)
-	await wait(100)
-	focusManager.setFocused(undefined)
+	await comeBackToTheWindow()
 
 	// A field the person did not touch shows what the API has now.
 	await page.findByDisplayValue('Orchard')
@@ -136,7 +132,17 @@ it('saves only what the person changed when the workspace changed elsewhere', as
 	fireEvent.change(page.getByLabelText('Description'), {
 		target: { value: 'About plants' },
 	})
+	const listReads = calls(LIST)
 	fireEvent.click(save)
 
 	await waitFor(() => expect(sent).toEqual([{ description: 'About plants' }]))
+
+	// After a save nothing is waiting, so every field follows the API again.
+	// The page reads the list once more after the save: let that finish first.
+	await waitFor(() => expect(calls(LIST)).toBeGreaterThan(listReads))
+	await wait(50)
+	team = { ...team, description: 'About trees' }
+	await comeBackToTheWindow()
+
+	await page.findByDisplayValue('About trees')
 })
