@@ -214,7 +214,7 @@ function LinksPage() {
 								type="button"
 								onClick={handleSave}
 								disabled={!saveUrl.trim() || isSaving || !member || !workspace}
-								className="h-11 border border-sidebar-border bg-[#141414] px-5 font-mono text-[13px] font-medium text-foreground transition-colors hover:border-primary disabled:cursor-not-allowed disabled:opacity-40"
+								className="h-11 border border-sidebar-border bg-[#141414] px-5 font-mono text-[13px] font-medium text-foreground outline-none transition-colors hover:border-primary focus-visible:border-primary disabled:cursor-not-allowed disabled:opacity-40"
 							>
 								{isSaving ? 'Saving...' : 'Save'}
 							</button>
@@ -240,7 +240,7 @@ function LinksPage() {
 								type="button"
 								aria-label="Clear search"
 								onClick={handleClear}
-								className="absolute right-2 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center text-[#8a8a8a] transition-colors hover:text-foreground"
+								className="absolute right-0 top-0 flex size-11 items-center justify-center border border-transparent text-[#8a8a8a] outline-none transition-colors hover:text-foreground focus-visible:border-primary"
 							>
 								<X className="size-4" />
 							</button>

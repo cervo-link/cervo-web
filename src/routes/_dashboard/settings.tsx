@@ -134,25 +134,25 @@ function MemberRow({
 	const style = ROLE_STYLE[member.role]
 
 	return (
-		<div className="flex items-center justify-between px-5 py-4">
-			<div className="flex items-center gap-3">
-				<div className="flex size-8 items-center justify-center bg-[#1A1A1A]">
+		<div className="flex items-center justify-between gap-3 px-5 py-4">
+			<div className="flex min-w-0 items-center gap-3">
+				<div className="flex size-8 shrink-0 items-center justify-center bg-[#1A1A1A]">
 					<span
 						className={`font-mono text-[12px] font-semibold ${style.initial}`}
 					>
 						{initial}
 					</span>
 				</div>
-				<div className="flex flex-col gap-0.5">
+				<div className="flex min-w-0 flex-col gap-0.5">
 					<span className="font-mono text-[13px] font-semibold tracking-[0.5px] text-foreground">
 						{member.name ?? member.username ?? 'Unknown'}
 					</span>
-					<span className="font-mono text-[11px] tracking-[0.5px] text-[#6a6a6a]">
+					<span className="break-all font-mono text-[11px] tracking-[0.5px] text-[#6a6a6a]">
 						{member.email ?? ''}
 					</span>
 				</div>
 			</div>
-			<div className="flex items-center gap-3">
+			<div className="flex shrink-0 items-center gap-3">
 				<div className={`flex items-center px-2 py-1 ${style.bg}`}>
 					<span
 						className={`font-mono text-[9px] font-bold tracking-[0.5px] ${style.text}`}
@@ -166,7 +166,7 @@ function MemberRow({
 							type="button"
 							aria-label={`Remove ${member.name ?? member.email ?? 'member'}`}
 							onClick={() => onRemove?.(member.id)}
-							className="flex size-7 items-center justify-center text-[#6a6a6a] transition-colors hover:text-[#FF4444]"
+							className="flex size-11 items-center justify-center border border-transparent text-[#6a6a6a] outline-none transition-colors hover:text-[#FF4444] focus-visible:border-primary"
 						>
 							<Trash2 className="size-3.5" />
 						</button>
@@ -201,8 +201,10 @@ function RoleDropdown({
 		<div className="relative" ref={ref}>
 			<button
 				type="button"
+				aria-label={`Role of the person to invite: ${value}`}
+				aria-expanded={open}
 				onClick={() => setOpen(o => !o)}
-				className="flex h-11 items-center justify-between gap-3 border border-[#2f2f2f] bg-[#141414] px-3 outline-none transition-colors hover:border-primary"
+				className="flex h-11 items-center justify-between gap-3 border border-[#2f2f2f] bg-[#141414] px-3 outline-none transition-colors hover:border-primary focus-visible:border-primary"
 			>
 				<span
 					className={`font-mono text-[11px] font-bold tracking-[0.5px] ${style.text}`}
@@ -225,7 +227,8 @@ function RoleDropdown({
 									onChange(role)
 									setOpen(false)
 								}}
-								className={`flex h-10 w-full items-center justify-between px-3 transition-colors ${
+								aria-pressed={isActive}
+								className={`flex h-11 w-full items-center justify-between border border-transparent px-3 outline-none transition-colors focus-visible:border-primary ${
 									isActive ? 'bg-[#00FF8810]' : 'hover:bg-[#1A1A1A]'
 								}`}
 							>
@@ -256,10 +259,13 @@ function WorkspaceDetails() {
 	const [inviteRole, setInviteRole] = useState<'viewer' | 'editor'>('viewer')
 	const queryClient = useQueryClient()
 
-	const { data: membersData, refetch: refetchMembers } =
-		useGetWorkspacesWorkspaceIdMembers(workspace?.id ?? '', {
-			query: { enabled: !!workspace?.id && !workspace.isPersonal },
-		})
+	const {
+		data: membersData,
+		error: membersError,
+		refetch: refetchMembers,
+	} = useGetWorkspacesWorkspaceIdMembers(workspace?.id ?? '', {
+		query: { enabled: !!workspace?.id && !workspace.isPersonal },
+	})
 	const members = membersData?.status === 200 ? membersData.data.members : []
 
 	const { mutate: removeMember } =
@@ -294,7 +300,7 @@ function WorkspaceDetails() {
 	}
 
 	function handleInviteMember() {
-		if (!workspace || !inviteEmail.trim()) return
+		if (!workspace || !inviteEmail.trim() || isInviting) return
 		const submittedEmail = inviteEmail.trim()
 		inviteMember(
 			{
@@ -487,7 +493,7 @@ function WorkspaceDetails() {
 									workspace.isPersonal || !ability.can('update', 'Workspace')
 								}
 								onClick={() => setWsIsPublic(v => !v)}
-								className={`flex h-10 shrink-0 items-center gap-2 border px-4 font-mono text-[11px] font-bold tracking-[0.5px] transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+								className={`flex h-11 shrink-0 items-center gap-2 border px-4 font-mono text-[11px] font-bold tracking-[0.5px] outline-none transition-colors focus-visible:border-foreground disabled:cursor-not-allowed disabled:opacity-50 ${
 									wsIsPublic
 										? 'border-primary bg-primary/[0.06] text-primary hover:bg-primary/[0.12]'
 										: 'border-[#2f2f2f] bg-[#141414] text-[#8a8a8a] hover:border-primary hover:text-foreground'
@@ -510,7 +516,7 @@ function WorkspaceDetails() {
 										type="button"
 										onClick={handleSave}
 										disabled={!hasChanges || isSaving}
-										className="flex h-11 items-center border border-[#00FF88] bg-[#00FF88] px-5 font-mono text-[11px] font-bold tracking-[0.5px] text-[#0C0C0C] transition-colors disabled:cursor-not-allowed disabled:opacity-40 hover:bg-[#00E07A]"
+										className="flex h-11 items-center border border-[#00FF88] bg-[#00FF88] px-5 font-mono text-[11px] font-bold tracking-[0.5px] text-[#0C0C0C] outline-none transition-colors focus-visible:border-foreground disabled:cursor-not-allowed disabled:opacity-40 hover:bg-[#00E07A]"
 									>
 										{isSaving ? 'SAVING...' : 'SAVE CHANGES'}
 									</button>
@@ -526,17 +532,28 @@ function WorkspaceDetails() {
 				<div className="flex flex-col gap-4">
 					<SectionLabel>MEMBERS</SectionLabel>
 					<div className="border border-[#2f2f2f] bg-[#0A0A0A] divide-y divide-[#2f2f2f]">
-						{members.length > 0 ? (
+						{membersError && (
+							<p
+								role="alert"
+								className="px-5 py-4 font-mono text-[12px] leading-relaxed text-[#FF4444]"
+							>
+								{errorMessage(
+									membersError,
+									'Could not load the members. Reload the page.'
+								)}
+							</p>
+						)}
+						{!membersError && members.length === 0 && (
+							<div className="h-16 animate-pulse" />
+						)}
+						{!membersError &&
 							members.map(m => (
 								<MemberRow
 									key={m.id}
 									member={m}
 									onRemove={handleRemoveMember}
 								/>
-							))
-						) : (
-							<div className="h-16 animate-pulse" />
-						)}
+							))}
 					</div>
 					<Can I="manage" a="Member">
 						<div className="flex flex-wrap gap-2">
@@ -556,7 +573,7 @@ function WorkspaceDetails() {
 								type="button"
 								onClick={handleInviteMember}
 								disabled={!inviteEmail.trim() || isInviting}
-								className="flex h-11 items-center border border-sidebar-border bg-[#141414] px-5 font-mono text-[11px] font-bold tracking-[0.5px] text-foreground transition-colors hover:border-primary disabled:cursor-not-allowed disabled:opacity-40"
+								className="flex h-11 items-center border border-sidebar-border bg-[#141414] px-5 font-mono text-[11px] font-bold tracking-[0.5px] text-foreground outline-none transition-colors hover:border-primary focus-visible:border-primary disabled:cursor-not-allowed disabled:opacity-40"
 							>
 								{isInviting ? 'INVITING...' : 'INVITE'}
 							</button>
@@ -565,7 +582,7 @@ function WorkspaceDetails() {
 								onClick={() => void handleCreateInviteLink()}
 								disabled={!inviteEmail.trim() || isCreatingLink}
 								title="Generate a shareable invite link"
-								className="flex h-11 items-center gap-1.5 border border-primary bg-primary/[0.06] px-4 font-mono text-[11px] font-bold tracking-[0.5px] text-primary transition-colors hover:bg-primary/[0.12] disabled:cursor-not-allowed disabled:opacity-40"
+								className="flex h-11 items-center gap-1.5 border border-primary bg-primary/[0.06] px-4 font-mono text-[11px] font-bold tracking-[0.5px] text-primary outline-none transition-colors hover:bg-primary/[0.12] focus-visible:border-foreground disabled:cursor-not-allowed disabled:opacity-40"
 							>
 								<Link className="size-3.5" />
 								{isCreatingLink ? 'CREATING...' : 'COPY LINK'}
@@ -608,7 +625,7 @@ function WorkspaceDetails() {
 										<button
 											type="button"
 											onClick={handleCopyLink}
-											className="flex h-11 shrink-0 items-center gap-1.5 border border-[#00FF88] bg-[#00FF88] px-5 font-mono text-[11px] font-bold tracking-[0.5px] text-[#0C0C0C] transition-colors hover:bg-[#00E07A]"
+											className="flex h-11 shrink-0 items-center gap-1.5 border border-[#00FF88] bg-[#00FF88] px-5 font-mono text-[11px] font-bold tracking-[0.5px] text-[#0C0C0C] outline-none transition-colors hover:bg-[#00E07A] focus-visible:border-foreground"
 										>
 											<Copy className="size-3.5" />
 											COPY
@@ -625,7 +642,7 @@ function WorkspaceDetails() {
 									<button
 										type="button"
 										onClick={() => setShowInviteLinkDialog(false)}
-										className="flex h-10 items-center border border-[#2f2f2f] bg-[#141414] px-5 font-mono text-[11px] font-bold tracking-[0.5px] text-[#8a8a8a] transition-colors hover:border-primary hover:text-foreground"
+										className="flex h-11 items-center border border-[#2f2f2f] bg-[#141414] px-5 font-mono text-[11px] font-bold tracking-[0.5px] text-[#8a8a8a] outline-none transition-colors hover:border-primary hover:text-foreground focus-visible:border-primary"
 									>
 										DONE
 									</button>
@@ -740,7 +757,7 @@ function WorkspaceDetails() {
 									type="button"
 									onClick={handleDeleteWorkspace}
 									disabled={isDeleting}
-									className="flex h-10 w-fit cursor-pointer items-center gap-2 bg-[#FF4444] px-4 font-mono text-[11px] font-bold tracking-[0.5px] text-white transition-colors hover:bg-[#E63C3C] active:bg-[#CC3333] disabled:cursor-not-allowed disabled:opacity-40"
+									className="flex h-11 w-fit cursor-pointer items-center gap-2 border border-[#FF4444] bg-[#FF4444] px-4 font-mono text-[11px] font-bold tracking-[0.5px] text-white outline-none transition-colors hover:bg-[#E63C3C] focus-visible:border-foreground active:bg-[#CC3333] disabled:cursor-not-allowed disabled:opacity-40"
 								>
 									<Trash2 className="size-3.5" />
 									{isDeleting ? 'DELETING...' : 'DELETE WORKSPACE'}

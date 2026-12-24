@@ -67,7 +67,7 @@ function DashboardLayout() {
 				<AppSidebar />
 				<SidebarInset>
 					<header className="flex h-12 items-center px-4 md:hidden">
-						<SidebarTrigger />
+						<SidebarTrigger className="size-11 border border-transparent focus-visible:border-primary focus-visible:ring-0" />
 					</header>
 					<Outlet />
 				</SidebarInset>

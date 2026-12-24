@@ -11,7 +11,7 @@ interface LinkDetailViewProps {
 }
 
 const ICON_BUTTON =
-	'flex size-10 items-center justify-center border border-transparent text-[#8a8a8a] outline-none transition-colors hover:border-primary hover:text-foreground focus-visible:border-primary'
+	'flex size-11 items-center justify-center border border-transparent text-[#8a8a8a] outline-none transition-colors hover:border-primary hover:text-foreground focus-visible:border-primary'
 
 function toHref(url: string) {
 	return /^https?:\/\//i.test(url) ? url : `https://${url}`

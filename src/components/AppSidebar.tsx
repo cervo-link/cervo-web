@@ -128,7 +128,7 @@ function WorkspaceDropdown() {
 									setWorkspace(ws)
 									setOpen(false)
 								}}
-								className={`flex h-10 w-full items-center px-4 text-left transition-colors ${
+								className={`flex h-11 w-full items-center border border-transparent px-4 text-left outline-none transition-colors focus-visible:border-primary ${
 									isActive ? 'bg-[#00FF8810]' : 'hover:bg-[#1A1A1A]'
 								}`}
 							>
@@ -149,7 +149,7 @@ function WorkspaceDropdown() {
 						type="button"
 						onClick={handleCreateWorkspace}
 						disabled={isCreating || !memberId}
-						className="flex h-10 w-full items-center gap-2.5 px-4 text-left transition-colors hover:bg-[#1A1A1A] disabled:cursor-not-allowed disabled:opacity-40"
+						className="flex h-11 w-full items-center gap-2.5 border border-transparent px-4 text-left outline-none transition-colors hover:bg-[#1A1A1A] focus-visible:border-primary disabled:cursor-not-allowed disabled:opacity-40"
 					>
 						<Plus className="size-3 text-[#6a6a6a]" />
 						<span className="font-mono text-[12px] font-medium tracking-[0.5px] text-[#6a6a6a]">

@@ -103,6 +103,10 @@ export function NewsletterSection() {
 						<Check className="size-5 text-[#0C0C0C]" strokeWidth={3} />
 					</span>
 				</button>
+				{/* The tick in the button is a picture: say it in words too. */}
+				<output className="sr-only">
+					{submitted ? 'You are subscribed.' : ''}
+				</output>
 			</form>
 		</section>
 	)
