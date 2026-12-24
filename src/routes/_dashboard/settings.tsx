@@ -248,14 +248,33 @@ function RoleDropdown({
 	)
 }
 
+const trimmed = (text: string) => text.trim()
+
+/**
+ * A form field over a value that can change elsewhere. It shows what the API
+ * has until the person changes it, so a save never sends an old value back.
+ * `sent` gives what a save would send for a value.
+ */
+function useDraft<T>(api: T, sent: (value: T) => T = value => value) {
+	const [draft, setDraft] = useState<T | null>(null)
+	const [seen, setSeen] = useState(api)
+	if (seen !== api) {
+		setSeen(api)
+		// The API's value changed. A draft that said the same as the old value
+		// was no change, so the field follows the API: the person put the field
+		// back, or it was saved.
+		if (draft !== null && sent(draft) === seen) setDraft(null)
+	}
+	const value = draft ?? api
+	return { value, changed: sent(value) !== api, set: setDraft }
+}
+
 function WorkspaceDetails() {
-	const { workspace, setWorkspace, workspaces } = useWorkspace()
+	const { workspace } = useWorkspace()
 	const ability = useAbility(AbilityContext)
-	// What the person changed and has not saved. A field they did not touch
-	// shows what the API has now, so a save never sends an old value back.
-	const [nameDraft, setNameDraft] = useState<string | null>(null)
-	const [descriptionDraft, setDescriptionDraft] = useState<string | null>(null)
-	const [isPublicDraft, setIsPublicDraft] = useState<boolean | null>(null)
+	const name = useDraft(workspace?.name ?? '', trimmed)
+	const description = useDraft(workspace?.description ?? '', trimmed)
+	const isPublic = useDraft(workspace?.isPublic ?? false)
 	const [inviteEmail, setInviteEmail] = useState('')
 	const [inviteRole, setInviteRole] = useState<'viewer' | 'editor'>('viewer')
 	const queryClient = useQueryClient()
@@ -373,15 +392,9 @@ function WorkspaceDetails() {
 	const { mutate: updateWorkspace, isPending: isSaving } = useMutation({
 		mutationFn: (data: PatchWorkspacesWorkspaceIdBody) =>
 			patchWorkspacesWorkspaceId(workspace?.id ?? '', data),
-		onSuccess: async result => {
-			if (result.status !== 200) return
-			setNameDraft(null)
-			setDescriptionDraft(null)
-			setIsPublicDraft(null)
-			setWorkspace({
-				...result.data.workspace,
-				role: workspace?.role ?? 'viewer',
-			})
+		// The workspace is read again and not selected: the person can have
+		// chosen another one while the save was on its way.
+		onSuccess: async () => {
 			await queryClient.invalidateQueries({
 				queryKey: getGetWorkspacesMeQueryKey(),
 			})
@@ -393,12 +406,12 @@ function WorkspaceDetails() {
 
 	const { mutate: deleteWorkspace, isPending: isDeleting } = useMutation({
 		mutationFn: () => deleteWorkspacesWorkspaceId(workspace?.id ?? ''),
+		// No workspace is selected here either: the list no longer has this one,
+		// so the active workspace becomes the first of the rest by itself.
 		onSuccess: async () => {
 			await queryClient.invalidateQueries({
 				queryKey: getGetWorkspacesMeQueryKey(),
 			})
-			const remaining = workspaces.filter(ws => ws.id !== workspace?.id)
-			if (remaining.length > 0) setWorkspace(remaining[0])
 			toast.success('Workspace deleted.')
 		},
 		onError: error =>
@@ -407,20 +420,18 @@ function WorkspaceDetails() {
 
 	if (!workspace) return null
 
-	const wsName = nameDraft ?? workspace.name
-	const wsDescription = descriptionDraft ?? workspace.description ?? ''
-	const wsIsPublic = isPublicDraft ?? workspace.isPublic
-	const nameChanged = wsName.trim() !== workspace.name
-	const descriptionChanged =
-		(wsDescription.trim() || null) !== workspace.description
-	const visibilityChanged = wsIsPublic !== workspace.isPublic
-	const hasChanges = nameChanged || descriptionChanged || visibilityChanged
+	const hasChanges = name.changed || description.changed || isPublic.changed
+	// Nothing changes while a save is on its way: a change made then would be
+	// compared with a value that is about to change.
+	const isLocked =
+		workspace.isPersonal || !ability.can('update', 'Workspace') || isSaving
 
 	function handleSave() {
 		const payload: PatchWorkspacesWorkspaceIdBody = {}
-		if (nameChanged) payload.name = wsName.trim()
-		if (descriptionChanged) payload.description = wsDescription.trim() || null
-		if (visibilityChanged) payload.isPublic = wsIsPublic
+		if (name.changed) payload.name = name.value.trim()
+		if (description.changed)
+			payload.description = description.value.trim() || null
+		if (isPublic.changed) payload.isPublic = isPublic.value
 		updateWorkspace(payload)
 	}
 
@@ -453,11 +464,9 @@ function WorkspaceDetails() {
 							</FieldLabel>
 							<input
 								id="workspace-name"
-								value={wsName}
-								disabled={
-									workspace.isPersonal || !ability.can('update', 'Workspace')
-								}
-								onChange={e => setNameDraft(e.target.value)}
+								value={name.value}
+								disabled={isLocked}
+								onChange={e => name.set(e.target.value)}
 								placeholder="Workspace name..."
 								className="h-11 border border-[#2f2f2f] bg-[#141414] px-3.5 font-mono text-[13px] font-medium text-foreground outline-none transition-colors placeholder:text-[#6a6a6a] disabled:cursor-not-allowed disabled:opacity-50 hover:border-primary focus:border-primary disabled:hover:border-[#2f2f2f]"
 							/>
@@ -473,11 +482,9 @@ function WorkspaceDetails() {
 							</FieldLabel>
 							<textarea
 								id="workspace-description"
-								value={wsDescription}
-								disabled={
-									workspace.isPersonal || !ability.can('update', 'Workspace')
-								}
-								onChange={e => setDescriptionDraft(e.target.value)}
+								value={description.value}
+								disabled={isLocked}
+								onChange={e => description.set(e.target.value)}
 								placeholder="Optional description..."
 								rows={3}
 								className="resize-none border border-[#2f2f2f] bg-[#141414] px-3.5 py-3 font-mono text-[13px] font-medium text-foreground outline-none transition-colors placeholder:text-[#6a6a6a] disabled:cursor-not-allowed disabled:opacity-50 hover:border-primary focus:border-primary disabled:hover:border-[#2f2f2f]"
@@ -489,29 +496,27 @@ function WorkspaceDetails() {
 							<div className="flex flex-col gap-1">
 								<FieldLabel>Visibility</FieldLabel>
 								<span className="font-mono text-[11px] leading-relaxed text-[#6a6a6a]">
-									{wsIsPublic
+									{isPublic.value
 										? 'Anyone with the workspace ID can find it.'
 										: 'Only members you invite can access this workspace.'}
 								</span>
 							</div>
 							<button
 								type="button"
-								disabled={
-									workspace.isPersonal || !ability.can('update', 'Workspace')
-								}
-								onClick={() => setIsPublicDraft(!wsIsPublic)}
+								disabled={isLocked}
+								onClick={() => isPublic.set(!isPublic.value)}
 								className={`flex h-11 shrink-0 items-center gap-2 border px-4 font-mono text-[11px] font-bold tracking-[0.5px] outline-none transition-colors focus-visible:border-foreground disabled:cursor-not-allowed disabled:opacity-50 ${
-									wsIsPublic
+									isPublic.value
 										? 'border-primary bg-primary/[0.06] text-primary hover:bg-primary/[0.12]'
 										: 'border-[#2f2f2f] bg-[#141414] text-[#8a8a8a] hover:border-primary hover:text-foreground'
 								}`}
 							>
-								{wsIsPublic ? (
+								{isPublic.value ? (
 									<Globe className="size-3.5" />
 								) : (
 									<Lock className="size-3.5" />
 								)}
-								{wsIsPublic ? 'PUBLIC' : 'PRIVATE'}
+								{isPublic.value ? 'PUBLIC' : 'PRIVATE'}
 							</button>
 						</div>
 
