@@ -315,6 +315,27 @@ it('moves to another workspace when the member left the active one', async () =>
 	expect(page.queryByText('Garden')).toBeNull()
 })
 
+it('keeps the workspace the person chose when the list is read again', async () => {
+	stubApi({
+		...signedIn,
+		'GET /api/v1/workspaces/me': () =>
+			json({
+				workspaces: [
+					{ id: 'workspace-1', name: 'Garden', role: 'owner' },
+					{ id: 'workspace-2', name: 'Shed', role: 'viewer' },
+				],
+			}),
+	})
+
+	const page = visit('/links')
+	fireEvent.click(await page.findByRole('button', { name: 'Garden' }))
+	fireEvent.click(page.getByRole('button', { name: 'Shed' }))
+	await comeBackToTheWindow()
+
+	expect(page.queryByRole('button', { name: 'Shed' })).not.toBeNull()
+	expect(page.queryByRole('button', { name: 'Garden' })).toBeNull()
+})
+
 it('shows the active workspace as the API has it now', async () => {
 	let workspaces = [{ id: 'workspace-1', name: 'Garden', role: 'owner' }]
 	stubApi({
