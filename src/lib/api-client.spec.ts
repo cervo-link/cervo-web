@@ -54,7 +54,9 @@ describe('apiClient', () => {
 	})
 
 	it('declares JSON only when it sends a body', async () => {
-		const fetchMock = stubFetch(json({}, 200))
+		// Two calls: each one reads its own answer.
+		const fetchMock = vi.fn().mockImplementation(async () => json({}, 200))
+		vi.stubGlobal('fetch', fetchMock)
 
 		await apiClient('/with-body', { method: 'POST', body: '{}' })
 		await apiClient('/without-body')
@@ -71,6 +73,13 @@ describe('apiClient', () => {
 		const result = await apiClient<{ data: unknown; status: number }>('/x')
 
 		expect(result).toMatchObject({ data: undefined, status: 204 })
+	})
+
+	it('fails when a successful answer is not JSON', async () => {
+		// A captive portal or a wrong VITE_API_URL answers 200 with a page.
+		stubFetch(new Response('<html>Sign in</html>', { status: 200 }))
+
+		await expect(apiClient('/x')).rejects.toThrow(SyntaxError)
 	})
 
 	it('throws the status and the message the API sent', async () => {

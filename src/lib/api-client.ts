@@ -28,15 +28,18 @@ export async function apiClient<T>(
 		},
 	})
 
-	// A 204 has no body and a proxy error page is not JSON.
-	const data = await response.json().catch(() => undefined)
-
 	if (!response.ok) {
+		// A proxy error page is not JSON: the status is the reason then.
+		const body = await response.json().catch(() => undefined)
 		throw new ApiError(
 			response.status,
-			messageOf(data) ?? `${response.status} ${response.statusText}`.trim()
+			messageOf(body) ?? `${response.status} ${response.statusText}`.trim()
 		)
 	}
+
+	// A 204 has no body. Every other success must be readable: a page answered
+	// with 200 (a captive portal, a wrong VITE_API_URL) is a failure, not data.
+	const data = response.status === 204 ? undefined : await response.json()
 
 	return { data, status: response.status, headers: response.headers } as T
 }
