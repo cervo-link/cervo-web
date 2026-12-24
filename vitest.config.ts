@@ -9,6 +9,7 @@ export default defineConfig({
 	test: {
 		environment: 'jsdom',
 		include: ['src/**/*.spec.{ts,tsx}'],
+		setupFiles: ['./src/tests/setup.ts'],
 		env: {
 			VITE_API_URL: 'http://api.test',
 			VITE_CLIENT_ID: 'test-client-id',
