@@ -5,8 +5,7 @@ import {
 	usePostInvitesTokenAccept,
 } from '#/api/invites/invites'
 import AuthLayout from '#/components/auth-layout'
-import { GithubIcon } from '#/components/icons/github'
-import { GoogleIcon } from '#/components/icons/google'
+import { SocialSignIn } from '#/components/social-sign-in'
 import { Button } from '#/components/ui/button'
 import { errorMessage } from '#/lib/api-client'
 import { authClient } from '#/lib/auth-client'
@@ -20,9 +19,6 @@ export const Route = createFileRoute('/invite/$token')({
 	}),
 	component: InvitePage,
 })
-
-const SOCIAL_BUTTON =
-	'h-11 w-full border-sidebar-border text-foreground hover:border-primary hover:bg-transparent hover:text-foreground'
 
 function InvitePage() {
 	const { token } = Route.useParams()
@@ -51,13 +47,6 @@ function InvitePage() {
 				},
 			}
 		)
-	}
-
-	function signInWith(provider: 'google' | 'github') {
-		void authClient.signIn.social({
-			provider,
-			callbackURL: `${window.location.origin}/invite/${token}`,
-		})
 	}
 
 	if (isInviteLoading || isSessionPending) {
@@ -152,28 +141,7 @@ function InvitePage() {
 							</span>
 							<div className="h-px flex-1 bg-[#2f2f2f]" />
 						</div>
-						<Button
-							variant="outline"
-							size="lg"
-							onClick={() => signInWith('google')}
-							className={SOCIAL_BUTTON}
-						>
-							<GoogleIcon className="size-4" />
-							<span className="font-mono text-[11px] font-bold tracking-[0.5px]">
-								GOOGLE
-							</span>
-						</Button>
-						<Button
-							variant="outline"
-							size="lg"
-							onClick={() => signInWith('github')}
-							className={SOCIAL_BUTTON}
-						>
-							<GithubIcon className="size-4" />
-							<span className="font-mono text-[11px] font-bold tracking-[0.5px]">
-								GITHUB
-							</span>
-						</Button>
+						<SocialSignIn returnTo={`/invite/${token}`} />
 					</div>
 				)}
 			</div>

@@ -37,6 +37,8 @@ const LINK_ERRORS: Record<string, string> = {
 		'This Discord account is linked to a different Cervo account.',
 	unable_to_link_account:
 		'Discord could not confirm this account. Verify your email on Discord and try again.',
+	link_session_mismatch:
+		'The connection was not finished in the session that started it. Connect again from this page.',
 }
 
 const LINK_FAILED = 'Failed to connect Discord account.'
@@ -45,11 +47,14 @@ const LINK_FAILED = 'Failed to connect Discord account.'
 // is proven to belong to the person connecting it.
 async function connectDiscord() {
 	const { origin } = window.location
-	const { error } = await authClient.linkSocial({
-		provider: 'discord',
-		callbackURL: `${origin}/account?discord_success=true`,
-		errorCallbackURL: `${origin}/account`,
-	})
+	// An error answer and a request that fails both stay on this page.
+	const { error } = await authClient
+		.linkSocial({
+			provider: 'discord',
+			callbackURL: `${origin}/account?discord_success=true`,
+			errorCallbackURL: `${origin}/account`,
+		})
+		.catch(() => ({ error: true }))
 	if (error) toast.error('Discord sign-in is not available right now.')
 }
 

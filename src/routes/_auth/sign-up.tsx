@@ -1,8 +1,7 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { z } from 'zod'
-import { GithubIcon } from '#/components/icons/github'
-import { GoogleIcon } from '#/components/icons/google'
+import { SocialSignIn } from '#/components/social-sign-in'
 import { Button } from '#/components/ui/button'
 import { Input } from '#/components/ui/input'
 import { Label } from '#/components/ui/label'
@@ -90,16 +89,11 @@ function SignUpPage() {
 			}
 
 			void navigate({ href: safeRedirect(redirect, '/callback') })
+		} catch {
+			setError('Something went wrong. Please try again.')
 		} finally {
 			setLoading(false)
 		}
-	}
-
-	function signInWith(provider: 'google' | 'github') {
-		void authClient.signIn.social({
-			provider,
-			callbackURL: `${window.location.origin}${safeRedirect(redirect, '/callback')}`,
-		})
 	}
 
 	return (
@@ -208,35 +202,10 @@ function SignUpPage() {
 				<div className="h-px flex-1 bg-[#2f2f2f]" />
 			</div>
 
-			<div className="space-y-3">
-				<Button
-					type="button"
-					variant="outline"
-					size="lg"
-					onClick={() => signInWith('google')}
-					disabled={loading}
-					className="h-11 w-full border-sidebar-border text-foreground hover:border-primary hover:bg-transparent hover:text-foreground"
-				>
-					<GoogleIcon className="size-4" />
-					<span className="font-mono text-[11px] font-bold tracking-[0.5px]">
-						GOOGLE
-					</span>
-				</Button>
-
-				<Button
-					type="button"
-					variant="outline"
-					size="lg"
-					onClick={() => signInWith('github')}
-					disabled={loading}
-					className="h-11 w-full border-sidebar-border text-foreground hover:border-primary hover:bg-transparent hover:text-foreground"
-				>
-					<GithubIcon className="size-4" />
-					<span className="font-mono text-[11px] font-bold tracking-[0.5px]">
-						GITHUB
-					</span>
-				</Button>
-			</div>
+			<SocialSignIn
+				returnTo={safeRedirect(redirect, '/callback')}
+				disabled={loading}
+			/>
 		</div>
 	)
 }
