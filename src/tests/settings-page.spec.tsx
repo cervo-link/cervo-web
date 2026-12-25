@@ -121,7 +121,8 @@ function aTeam(start: { description?: string; isPublic?: boolean } = {}) {
 			const changes = JSON.parse(String(init?.body))
 			api.sent.push(changes)
 			api.team = { ...api.team, ...changes }
-			return json({ workspace: api.team })
+			// As the API answers: the workspace without the member's role in it.
+			return json({ workspace: { ...api.team, role: undefined } })
 		},
 	}
 	return api
@@ -323,6 +324,123 @@ it('stays on the workspace the person chose while a save of another was on its w
 	expect(page.queryByDisplayValue('Shed')).not.toBeNull()
 })
 
+const tooMany = () => json({ message: 'Too many requests' }, 429)
+
+it('shows what was saved and compares with it when the list cannot be read again', async () => {
+	const api = aTeam()
+	const shed = { ...api.team, id: 'workspace-2', name: 'Shed' }
+	let listFails = false
+	stubApi({
+		...api.routes,
+		...second,
+		[LIST]: () =>
+			listFails ? tooMany() : json({ workspaces: [api.team, shed] }),
+	})
+	const page = visit('/settings')
+
+	fireEvent.change(await page.findByDisplayValue('Garden'), {
+		target: { value: 'Orchard' },
+	})
+	fireEvent.click(page.getByRole('button', { name: 'PRIVATE' }))
+	listFails = true
+	fireEvent.click(page.getByRole('button', { name: 'SAVE CHANGES' }))
+
+	// The sidebar has the saved name, and nothing waits in the form.
+	await page.findByRole('button', { name: 'Orchard' })
+	const save = await page.findByRole('button', { name: 'SAVE CHANGES' })
+	expect(save).toHaveProperty('disabled', true)
+	expect(page.queryByDisplayValue('Orchard')).not.toBeNull()
+
+	// The API has the workspace public now, so private again is a change.
+	fireEvent.click(page.getByRole('button', { name: 'PUBLIC' }))
+	fireEvent.click(save)
+	await waitFor(() =>
+		expect(api.sent).toEqual([
+			{ name: 'Orchard', isPublic: true },
+			{ isPublic: false },
+		])
+	)
+
+	// The other workspace is as it was.
+	fireEvent.click(page.getByRole('button', { name: 'Orchard' }))
+	expect(page.queryByRole('button', { name: 'Shed' })).not.toBeNull()
+})
+
+it('follows a change made elsewhere between a save and the next read of the list', async () => {
+	const api = aTeam()
+	const save = api.routes[SAVE]
+	stubApi({
+		...api.routes,
+		[SAVE]: (url, init) => {
+			const answer = save(url, init)
+			// Another owner changes the workspace before the page reads the list.
+			if (api.sent.length === 1)
+				api.team = {
+					...api.team,
+					name: 'Meadow',
+					description: 'About trees',
+					isPublic: false,
+				}
+			return answer
+		},
+	})
+	const page = visit('/settings')
+
+	fireEvent.change(await page.findByDisplayValue('Garden'), {
+		target: { value: 'Orchard' },
+	})
+	fireEvent.change(page.getByLabelText('Description'), {
+		target: { value: 'About plants' },
+	})
+	fireEvent.click(page.getByRole('button', { name: 'PRIVATE' }))
+	fireEvent.click(page.getByRole('button', { name: 'SAVE CHANGES' }))
+
+	// What was saved is no change of the person any more: every field follows.
+	await page.findByDisplayValue('Meadow')
+	await page.findByDisplayValue('About trees')
+	await page.findByRole('button', { name: 'PRIVATE' })
+	const button = await page.findByRole('button', { name: 'SAVE CHANGES' })
+	expect(button).toHaveProperty('disabled', true)
+
+	fireEvent.change(page.getByLabelText('Description'), {
+		target: { value: 'About bees' },
+	})
+	fireEvent.click(button)
+	await waitFor(() =>
+		expect(api.sent).toEqual([
+			{ name: 'Orchard', description: 'About plants', isPublic: true },
+			{ description: 'About bees' },
+		])
+	)
+})
+
+it('does not take the spaces the API has around a name for a change', async () => {
+	const api = aTeam()
+	api.team = { ...api.team, name: ' Garden' }
+	stubApi(api.routes)
+	const page = visit('/settings')
+
+	const name = await page.findByDisplayValue('Garden')
+	const save = page.getByRole('button', { name: 'SAVE CHANGES' })
+	expect(save).toHaveProperty('disabled', true)
+
+	// The name typed without the space is sent the same, so it is no change:
+	// the field follows a rename made elsewhere.
+	fireEvent.change(name, { target: { value: 'Garden' } })
+	expect(save).toHaveProperty('disabled', true)
+	api.team = { ...api.team, name: 'Meadow' }
+	await comeBackToTheWindow()
+	await page.findByDisplayValue('Meadow')
+
+	fireEvent.change(page.getByLabelText('Description'), {
+		target: { value: 'About plants' },
+	})
+	fireEvent.click(save)
+	await waitFor(() =>
+		expect(api.sent).toEqual([{ description: 'About plants' }])
+	)
+})
+
 const DELETE = 'DELETE /api/v1/workspaces/workspace-1'
 
 /** The API of three workspaces. A delete takes the first one away. */
@@ -384,4 +502,26 @@ it('stays on the workspace the person chose while a delete of another was on its
 	await waitFor(() => expect(calls(LIST)).toBeGreaterThan(listReads))
 	await wait(50)
 	expect(page.queryByDisplayValue('Barn')).not.toBeNull()
+})
+
+it('leaves a deleted workspace also when the list cannot be read again', async () => {
+	const routes = threeWorkspaces()
+	const list = routes[LIST]
+	let listFails = false
+	stubApi({
+		...routes,
+		[LIST]: () => (listFails ? tooMany() : list()),
+	})
+	vi.stubGlobal('confirm', () => true)
+	const page = visit('/settings')
+
+	const remove = await page.findByRole('button', { name: 'DELETE WORKSPACE' })
+	listFails = true
+	fireEvent.click(remove)
+
+	// The first of the rest opens, and the deleted one is offered no more.
+	await page.findByDisplayValue('Shed')
+	fireEvent.click(page.getByRole('button', { name: 'Shed' }))
+	expect(page.queryByRole('button', { name: 'Barn' })).not.toBeNull()
+	expect(page.queryByRole('button', { name: 'Garden' })).toBeNull()
 })

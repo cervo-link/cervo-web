@@ -1,5 +1,9 @@
 import { useAbility } from '@casl/react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import {
+	type QueryClient,
+	useMutation,
+	useQueryClient,
+} from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import {
 	Check,
@@ -14,6 +18,7 @@ import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import type {
+	GetWorkspacesMe200WorkspacesItem,
 	GetWorkspacesWorkspaceIdMembers200MembersItem,
 	PatchWorkspacesWorkspaceIdBody,
 } from '#/api/cervoAPI.schemas'
@@ -26,6 +31,7 @@ import {
 import {
 	deleteWorkspacesWorkspaceId,
 	getGetWorkspacesMeQueryKey,
+	type getWorkspacesMeResponse,
 	patchWorkspacesWorkspaceId,
 	useDeleteWorkspacesWorkspaceIdMembersMemberId,
 	useGetWorkspacesWorkspaceIdMembers,
@@ -252,8 +258,9 @@ const trimmed = (text: string) => text.trim()
 
 /**
  * A form field over a value that can change elsewhere. It shows what the API
- * has until the person changes it, so a save never sends an old value back.
- * `sent` gives what a save would send for a value.
+ * has until the person changes it. `sent` gives what a save would send for a
+ * value, and two values that are sent the same are no change. After a save
+ * the form drops what was changed with `set(null)`.
  */
 function useDraft<T>(api: T, sent: (value: T) => T = value => value) {
 	const [draft, setDraft] = useState<T | null>(null)
@@ -262,11 +269,34 @@ function useDraft<T>(api: T, sent: (value: T) => T = value => value) {
 		setSeen(api)
 		// The API's value changed. A draft that said the same as the old value
 		// was no change, so the field follows the API: the person put the field
-		// back, or it was saved.
-		if (draft !== null && sent(draft) === seen) setDraft(null)
+		// back.
+		if (draft !== null && sent(draft) === sent(seen)) setDraft(null)
 	}
 	const value = draft ?? api
-	return { value, changed: sent(value) !== api, set: setDraft }
+	return { value, changed: sent(value) !== sent(api), set: setDraft }
+}
+
+type Workspaces = GetWorkspacesMe200WorkspacesItem[]
+
+/**
+ * Changes the cached list of workspaces by what the API just answered. The
+ * list is read again after it, but the page has to be right also when that
+ * read fails.
+ */
+function changeCachedWorkspaces(
+	queryClient: QueryClient,
+	change: (workspaces: Workspaces) => Workspaces
+) {
+	queryClient.setQueryData<getWorkspacesMeResponse>(
+		getGetWorkspacesMeQueryKey(),
+		list =>
+			list?.status === 200
+				? {
+						...list,
+						data: { ...list.data, workspaces: change(list.data.workspaces) },
+					}
+				: list
+	)
 }
 
 function WorkspaceDetails() {
@@ -392,12 +422,24 @@ function WorkspaceDetails() {
 	const { mutate: updateWorkspace, isPending: isSaving } = useMutation({
 		mutationFn: (data: PatchWorkspacesWorkspaceIdBody) =>
 			patchWorkspacesWorkspaceId(workspace?.id ?? '', data),
-		// The workspace is read again and not selected: the person can have
-		// chosen another one while the save was on its way.
-		onSuccess: async () => {
+		// The answer is what the API has now, so the form compares with it also
+		// when the list cannot be read again. The workspace is not selected: the
+		// person can have chosen another one while the save was on its way.
+		onSuccess: async answer => {
+			if (answer.status === 200) {
+				const saved = answer.data.workspace
+				changeCachedWorkspaces(queryClient, all =>
+					all.map(ws => (ws.id === saved.id ? { ...ws, ...saved } : ws))
+				)
+			}
 			await queryClient.invalidateQueries({
 				queryKey: getGetWorkspacesMeQueryKey(),
 			})
+			// Every change was saved, so every field follows the API again, also
+			// one that changed elsewhere before the list was read.
+			name.set(null)
+			description.set(null)
+			isPublic.set(null)
 			toast.success('Workspace updated.')
 		},
 		onError: error =>
@@ -405,10 +447,12 @@ function WorkspaceDetails() {
 	})
 
 	const { mutate: deleteWorkspace, isPending: isDeleting } = useMutation({
-		mutationFn: () => deleteWorkspacesWorkspaceId(workspace?.id ?? ''),
-		// No workspace is selected here either: the list no longer has this one,
-		// so the active workspace becomes the first of the rest by itself.
-		onSuccess: async () => {
+		mutationFn: (id: string) => deleteWorkspacesWorkspaceId(id),
+		// The workspace leaves the cached list, so the page leaves it also when
+		// the list cannot be read again. No workspace is selected here either:
+		// the active one becomes the first of the rest by itself.
+		onSuccess: async (_answer, id) => {
+			changeCachedWorkspaces(queryClient, all => all.filter(ws => ws.id !== id))
 			await queryClient.invalidateQueries({
 				queryKey: getGetWorkspacesMeQueryKey(),
 			})
@@ -436,8 +480,9 @@ function WorkspaceDetails() {
 	}
 
 	function handleDeleteWorkspace() {
-		if (!confirm(`Delete "${workspace?.name}"? This cannot be undone.`)) return
-		deleteWorkspace()
+		if (!workspace) return
+		if (!confirm(`Delete "${workspace.name}"? This cannot be undone.`)) return
+		deleteWorkspace(workspace.id)
 	}
 
 	return (
