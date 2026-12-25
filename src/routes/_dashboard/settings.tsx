@@ -465,8 +465,8 @@ function WorkspaceDetails() {
 	if (!workspace) return null
 
 	const hasChanges = name.changed || description.changed || isPublic.changed
-	// Nothing changes while a save is on its way: a change made then would be
-	// compared with a value that is about to change.
+	// Nothing changes in this form while its save is on its way: a change made
+	// then would be compared with a value that is about to change.
 	const isLocked =
 		workspace.isPersonal || !ability.can('update', 'Workspace') || isSaving
 
