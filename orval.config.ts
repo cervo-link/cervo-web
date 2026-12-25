@@ -5,7 +5,15 @@ export default defineConfig({
 		input: {
 			target: '../cervo-api/src/infra/http/swagger/spec.json',
 			filters: {
-				tags: ['service', 'bookmarks', 'members', 'workspaces', 'workspace-integrations', 'invites'],
+				tags: [
+					'service',
+					'bookmarks',
+					'members',
+					'workspaces',
+					'workspace-integrations',
+					'invites',
+					'waiting-list',
+				],
 			},
 		},
 		output: {
@@ -27,12 +35,12 @@ export default defineConfig({
 					const routeName = cleanRoute
 						.split('/')
 						.filter(Boolean)
-						.map((segment) =>
+						.map(segment =>
 							segment
 								// handles both {param} and ${param} (template literal) formats
 								.replace(/\$?\{([^}]+)\}/, '$1')
 								.replace(/-([a-z])/g, (_, l) => l.toUpperCase())
-								.replace(/^[a-z]/, (l) => l.toUpperCase()),
+								.replace(/^[a-z]/, l => l.toUpperCase())
 						)
 						.join('')
 					return `${verb}${routeName}`

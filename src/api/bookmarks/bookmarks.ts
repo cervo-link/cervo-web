@@ -26,19 +26,25 @@ import type {
 
 import type {
   DeleteBookmarksId200,
+  DeleteBookmarksId403,
   DeleteBookmarksId404,
   GetBookmarks200Item,
   GetBookmarks400,
+  GetBookmarks403,
+  GetBookmarks404,
   GetBookmarks500,
   GetBookmarksId200,
   GetBookmarksId404,
   GetBookmarksParams,
   PostBookmarks201,
   PostBookmarks400,
+  PostBookmarks403,
   PostBookmarks404,
+  PostBookmarks409,
   PostBookmarks500,
   PostBookmarksBody,
   PostBookmarksIdRetry200,
+  PostBookmarksIdRetry403,
   PostBookmarksIdRetry404,
   PostBookmarksIdRetry409
 } from '../cervoAPI.schemas';
@@ -63,9 +69,19 @@ export type postBookmarksResponse400 = {
   status: 400
 }
 
+export type postBookmarksResponse403 = {
+  data: PostBookmarks403
+  status: 403
+}
+
 export type postBookmarksResponse404 = {
   data: PostBookmarks404
   status: 404
+}
+
+export type postBookmarksResponse409 = {
+  data: PostBookmarks409
+  status: 409
 }
 
 export type postBookmarksResponse500 = {
@@ -76,7 +92,7 @@ export type postBookmarksResponse500 = {
 export type postBookmarksResponseSuccess = (postBookmarksResponse201) & {
   headers: Headers;
 };
-export type postBookmarksResponseError = (postBookmarksResponse400 | postBookmarksResponse404 | postBookmarksResponse500) & {
+export type postBookmarksResponseError = (postBookmarksResponse400 | postBookmarksResponse403 | postBookmarksResponse404 | postBookmarksResponse409 | postBookmarksResponse500) & {
   headers: Headers;
 };
 
@@ -105,7 +121,7 @@ export const postBookmarks = async (postBookmarksBody: PostBookmarksBody, option
 
 
 
-export const getPostBookmarksMutationOptions = <TError = PostBookmarks400 | PostBookmarks404 | PostBookmarks500,
+export const getPostBookmarksMutationOptions = <TError = PostBookmarks400 | PostBookmarks403 | PostBookmarks404 | PostBookmarks409 | PostBookmarks500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postBookmarks>>, TError,{data: PostBookmarksBody}, TContext>, request?: SecondParameter<typeof apiClient>}
 ): UseMutationOptions<Awaited<ReturnType<typeof postBookmarks>>, TError,{data: PostBookmarksBody}, TContext> => {
 
@@ -134,9 +150,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type PostBookmarksMutationResult = NonNullable<Awaited<ReturnType<typeof postBookmarks>>>
     export type PostBookmarksMutationBody = PostBookmarksBody
-    export type PostBookmarksMutationError = PostBookmarks400 | PostBookmarks404 | PostBookmarks500
+    export type PostBookmarksMutationError = PostBookmarks400 | PostBookmarks403 | PostBookmarks404 | PostBookmarks409 | PostBookmarks500
 
-    export const usePostBookmarks = <TError = PostBookmarks400 | PostBookmarks404 | PostBookmarks500,
+    export const usePostBookmarks = <TError = PostBookmarks400 | PostBookmarks403 | PostBookmarks404 | PostBookmarks409 | PostBookmarks500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postBookmarks>>, TError,{data: PostBookmarksBody}, TContext>, request?: SecondParameter<typeof apiClient>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof postBookmarks>>,
@@ -159,6 +175,16 @@ export type getBookmarksResponse400 = {
   status: 400
 }
 
+export type getBookmarksResponse403 = {
+  data: GetBookmarks403
+  status: 403
+}
+
+export type getBookmarksResponse404 = {
+  data: GetBookmarks404
+  status: 404
+}
+
 export type getBookmarksResponse500 = {
   data: GetBookmarks500
   status: 500
@@ -167,7 +193,7 @@ export type getBookmarksResponse500 = {
 export type getBookmarksResponseSuccess = (getBookmarksResponse200) & {
   headers: Headers;
 };
-export type getBookmarksResponseError = (getBookmarksResponse400 | getBookmarksResponse500) & {
+export type getBookmarksResponseError = (getBookmarksResponse400 | getBookmarksResponse403 | getBookmarksResponse404 | getBookmarksResponse500) & {
   headers: Headers;
 };
 
@@ -210,7 +236,7 @@ export const getGetBookmarksQueryKey = (params?: GetBookmarksParams,) => {
     }
 
 
-export const getGetBookmarksQueryOptions = <TData = Awaited<ReturnType<typeof getBookmarks>>, TError = GetBookmarks400 | GetBookmarks500>(params: GetBookmarksParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBookmarks>>, TError, TData>>, request?: SecondParameter<typeof apiClient>}
+export const getGetBookmarksQueryOptions = <TData = Awaited<ReturnType<typeof getBookmarks>>, TError = GetBookmarks400 | GetBookmarks403 | GetBookmarks404 | GetBookmarks500>(params: GetBookmarksParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBookmarks>>, TError, TData>>, request?: SecondParameter<typeof apiClient>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -229,10 +255,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetBookmarksQueryResult = NonNullable<Awaited<ReturnType<typeof getBookmarks>>>
-export type GetBookmarksQueryError = GetBookmarks400 | GetBookmarks500
+export type GetBookmarksQueryError = GetBookmarks400 | GetBookmarks403 | GetBookmarks404 | GetBookmarks500
 
 
-export function useGetBookmarks<TData = Awaited<ReturnType<typeof getBookmarks>>, TError = GetBookmarks400 | GetBookmarks500>(
+export function useGetBookmarks<TData = Awaited<ReturnType<typeof getBookmarks>>, TError = GetBookmarks400 | GetBookmarks403 | GetBookmarks404 | GetBookmarks500>(
  params: GetBookmarksParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBookmarks>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getBookmarks>>,
@@ -242,7 +268,7 @@ export function useGetBookmarks<TData = Awaited<ReturnType<typeof getBookmarks>>
       >, request?: SecondParameter<typeof apiClient>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetBookmarks<TData = Awaited<ReturnType<typeof getBookmarks>>, TError = GetBookmarks400 | GetBookmarks500>(
+export function useGetBookmarks<TData = Awaited<ReturnType<typeof getBookmarks>>, TError = GetBookmarks400 | GetBookmarks403 | GetBookmarks404 | GetBookmarks500>(
  params: GetBookmarksParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBookmarks>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getBookmarks>>,
@@ -252,12 +278,12 @@ export function useGetBookmarks<TData = Awaited<ReturnType<typeof getBookmarks>>
       >, request?: SecondParameter<typeof apiClient>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetBookmarks<TData = Awaited<ReturnType<typeof getBookmarks>>, TError = GetBookmarks400 | GetBookmarks500>(
+export function useGetBookmarks<TData = Awaited<ReturnType<typeof getBookmarks>>, TError = GetBookmarks400 | GetBookmarks403 | GetBookmarks404 | GetBookmarks500>(
  params: GetBookmarksParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBookmarks>>, TError, TData>>, request?: SecondParameter<typeof apiClient>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 
-export function useGetBookmarks<TData = Awaited<ReturnType<typeof getBookmarks>>, TError = GetBookmarks400 | GetBookmarks500>(
+export function useGetBookmarks<TData = Awaited<ReturnType<typeof getBookmarks>>, TError = GetBookmarks400 | GetBookmarks403 | GetBookmarks404 | GetBookmarks500>(
  params: GetBookmarksParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBookmarks>>, TError, TData>>, request?: SecondParameter<typeof apiClient>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -280,6 +306,11 @@ export type postBookmarksIdRetryResponse200 = {
   status: 200
 }
 
+export type postBookmarksIdRetryResponse403 = {
+  data: PostBookmarksIdRetry403
+  status: 403
+}
+
 export type postBookmarksIdRetryResponse404 = {
   data: PostBookmarksIdRetry404
   status: 404
@@ -293,7 +324,7 @@ export type postBookmarksIdRetryResponse409 = {
 export type postBookmarksIdRetryResponseSuccess = (postBookmarksIdRetryResponse200) & {
   headers: Headers;
 };
-export type postBookmarksIdRetryResponseError = (postBookmarksIdRetryResponse404 | postBookmarksIdRetryResponse409) & {
+export type postBookmarksIdRetryResponseError = (postBookmarksIdRetryResponse403 | postBookmarksIdRetryResponse404 | postBookmarksIdRetryResponse409) & {
   headers: Headers;
 };
 
@@ -321,7 +352,7 @@ export const postBookmarksIdRetry = async (id: string, options?: RequestInit): P
 
 
 
-export const getPostBookmarksIdRetryMutationOptions = <TError = PostBookmarksIdRetry404 | PostBookmarksIdRetry409,
+export const getPostBookmarksIdRetryMutationOptions = <TError = PostBookmarksIdRetry403 | PostBookmarksIdRetry404 | PostBookmarksIdRetry409,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postBookmarksIdRetry>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof apiClient>}
 ): UseMutationOptions<Awaited<ReturnType<typeof postBookmarksIdRetry>>, TError,{id: string}, TContext> => {
 
@@ -350,9 +381,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type PostBookmarksIdRetryMutationResult = NonNullable<Awaited<ReturnType<typeof postBookmarksIdRetry>>>
 
-    export type PostBookmarksIdRetryMutationError = PostBookmarksIdRetry404 | PostBookmarksIdRetry409
+    export type PostBookmarksIdRetryMutationError = PostBookmarksIdRetry403 | PostBookmarksIdRetry404 | PostBookmarksIdRetry409
 
-    export const usePostBookmarksIdRetry = <TError = PostBookmarksIdRetry404 | PostBookmarksIdRetry409,
+    export const usePostBookmarksIdRetry = <TError = PostBookmarksIdRetry403 | PostBookmarksIdRetry404 | PostBookmarksIdRetry409,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postBookmarksIdRetry>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof apiClient>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof postBookmarksIdRetry>>,
@@ -370,6 +401,11 @@ export type deleteBookmarksIdResponse200 = {
   status: 200
 }
 
+export type deleteBookmarksIdResponse403 = {
+  data: DeleteBookmarksId403
+  status: 403
+}
+
 export type deleteBookmarksIdResponse404 = {
   data: DeleteBookmarksId404
   status: 404
@@ -378,7 +414,7 @@ export type deleteBookmarksIdResponse404 = {
 export type deleteBookmarksIdResponseSuccess = (deleteBookmarksIdResponse200) & {
   headers: Headers;
 };
-export type deleteBookmarksIdResponseError = (deleteBookmarksIdResponse404) & {
+export type deleteBookmarksIdResponseError = (deleteBookmarksIdResponse403 | deleteBookmarksIdResponse404) & {
   headers: Headers;
 };
 
@@ -406,7 +442,7 @@ export const deleteBookmarksId = async (id: string, options?: RequestInit): Prom
 
 
 
-export const getDeleteBookmarksIdMutationOptions = <TError = DeleteBookmarksId404,
+export const getDeleteBookmarksIdMutationOptions = <TError = DeleteBookmarksId403 | DeleteBookmarksId404,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteBookmarksId>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof apiClient>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteBookmarksId>>, TError,{id: string}, TContext> => {
 
@@ -435,9 +471,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type DeleteBookmarksIdMutationResult = NonNullable<Awaited<ReturnType<typeof deleteBookmarksId>>>
 
-    export type DeleteBookmarksIdMutationError = DeleteBookmarksId404
+    export type DeleteBookmarksIdMutationError = DeleteBookmarksId403 | DeleteBookmarksId404
 
-    export const useDeleteBookmarksId = <TError = DeleteBookmarksId404,
+    export const useDeleteBookmarksId = <TError = DeleteBookmarksId403 | DeleteBookmarksId404,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteBookmarksId>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof apiClient>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deleteBookmarksId>>,

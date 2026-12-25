@@ -6,12 +6,12 @@ import {
 	useGetMembersMe,
 	useGetMembersMeIdentities,
 } from '#/api/members/members'
-import { clientEnv } from '#/lib/env'
+import { authClient } from '#/lib/auth-client'
 
 const searchSchema = z.object({
 	discord_success: z.coerce.boolean().optional(),
-	discord_error: z.string().optional(),
-	discord_user_id: z.string().optional(),
+	// Better Auth appends the reason when a link fails.
+	error: z.string().optional(),
 })
 
 export const Route = createFileRoute('/_dashboard/account')({
@@ -31,14 +31,31 @@ const PROVIDER_LABELS: Record<string, string> = {
 	google: 'Google',
 }
 
-function buildDiscordIdentityUrl(): string {
-	const params = new URLSearchParams({
-		client_id: clientEnv.VITE_CLIENT_ID,
-		scope: 'identify',
-		redirect_uri: `${window.location.origin}/discord/identity-callback`,
-		response_type: 'code',
-	})
-	return `https://discord.com/oauth2/authorize?${params.toString()}`
+const LINK_ERRORS: Record<string, string> = {
+	access_denied: 'Discord authorization was cancelled.',
+	account_already_linked_to_different_user:
+		'This Discord account is linked to a different Cervo account.',
+	unable_to_link_account:
+		'Discord could not confirm this account. Verify your email on Discord and try again.',
+	link_session_mismatch:
+		'The connection was not finished in the browser and session that started it. Connect again from this page.',
+}
+
+const LINK_FAILED = 'Failed to connect Discord account.'
+
+// The API links the identity only after Discord's own sign-in, so the account
+// is proven to belong to the person connecting it.
+async function connectDiscord() {
+	const { origin } = window.location
+	// An error answer and a request that fails both stay on this page.
+	const { error } = await authClient
+		.linkSocial({
+			provider: 'discord',
+			callbackURL: `${origin}/account?discord_success=true`,
+			errorCallbackURL: `${origin}/account`,
+		})
+		.catch(() => ({ error: true }))
+	if (error) toast.error('Discord sign-in is not available right now.')
 }
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
@@ -50,7 +67,7 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 }
 
 function AccountPage() {
-	const { discord_success, discord_error, discord_user_id } = Route.useSearch()
+	const { discord_success, error } = Route.useSearch()
 	const navigate = useNavigate()
 	const { data: membersMeRaw } = useGetMembersMe()
 	const member =
@@ -67,71 +84,25 @@ function AccountPage() {
 
 	useEffect(() => {
 		if (handledRef.current) return
+		if (!discord_success && !error) return
+		handledRef.current = true
+		void navigate({ to: '/account', replace: true })
 
-		if (discord_user_id) {
-			handledRef.current = true
-			fetch(`${clientEnv.VITE_API_URL}/api/v1/members/me/identities`, {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				credentials: 'include',
-				body: JSON.stringify({
-					provider: 'discord',
-					providerUserId: discord_user_id,
-				}),
-			})
-				.then(res => {
-					if (res.status === 201) {
-						toast.success('Discord account connected.')
-						void refetchIdentities()
-					} else if (res.status === 409) {
-						toast.error(
-							'This Discord account is already linked to your profile.'
-						)
-					} else if (res.status === 422) {
-						toast.error(
-							'This Discord account is linked to a different Cervo account.'
-						)
-					} else {
-						toast.error('Failed to connect Discord account.')
-					}
-				})
-				.catch(() => {
-					toast.error('Failed to connect Discord account.')
-				})
-				.finally(() => {
-					void navigate({ to: '/account', replace: true })
-				})
+		if (error) {
+			toast.error(LINK_ERRORS[error] ?? LINK_FAILED)
 			return
 		}
 
-		if (discord_success) {
-			handledRef.current = true
-			toast.success('Discord account connected.')
-			void refetchIdentities()
-			void navigate({ to: '/account', replace: true })
-		}
-		if (discord_error) {
-			handledRef.current = true
-			const messages: Record<string, string> = {
-				cancelled: 'Discord authorization was cancelled.',
-				exchange_failed: 'Failed to complete Discord authorization.',
-				user_failed: 'Failed to retrieve your Discord account.',
-				already_linked:
-					'This Discord account is already linked to your profile.',
-				different_account:
-					'This Discord account is linked to a different Cervo account.',
-				link_failed: 'Failed to connect Discord account.',
-			}
-			toast.error(messages[discord_error] ?? 'Something went wrong.')
-			void navigate({ to: '/account', replace: true })
-		}
-	}, [
-		discord_success,
-		discord_error,
-		discord_user_id,
-		refetchIdentities,
-		navigate,
-	])
+		// The API refuses an identity that belongs to another member, so read
+		// the result before confirming it.
+		void refetchIdentities().then(({ data }) => {
+			const linked =
+				data?.status === 200 &&
+				data.data.identities.some(i => i.provider === 'discord')
+			if (linked) toast.success('Discord account connected.')
+			else toast.error(LINK_FAILED)
+		})
+	}, [discord_success, error, refetchIdentities, navigate])
 
 	return (
 		<div className="flex h-full flex-col gap-10 p-8 md:px-10">
@@ -172,13 +143,13 @@ function AccountPage() {
 					<SectionLabel>CONNECTED ACCOUNTS</SectionLabel>
 					<div className="border border-[#2f2f2f] bg-[#0A0A0A] p-5">
 						<div className="flex flex-col gap-4">
-							<div className="flex items-center gap-3">
+							<div className="flex flex-wrap items-center gap-3">
 								<div className="flex size-9 items-center justify-center bg-[#5865F2]">
 									<span className="font-mono text-base font-bold text-white">
 										D
 									</span>
 								</div>
-								<div className="flex flex-1 flex-col gap-0.5">
+								<div className="flex min-w-40 flex-1 flex-col gap-0.5">
 									<span className="font-mono text-[13px] font-semibold tracking-[0.5px] text-foreground">
 										Discord
 									</span>
@@ -191,10 +162,8 @@ function AccountPage() {
 								{!hasDiscord && (
 									<button
 										type="button"
-										onClick={() => {
-											window.location.href = buildDiscordIdentityUrl()
-										}}
-										className="flex h-11 items-center border border-sidebar-border bg-[#141414] px-5 font-mono text-[11px] font-bold tracking-[0.5px] text-foreground transition-colors hover:border-primary"
+										onClick={() => void connectDiscord()}
+										className="flex h-11 items-center border border-sidebar-border bg-[#141414] px-5 font-mono text-[11px] font-bold tracking-[0.5px] text-foreground outline-none transition-colors hover:border-primary focus-visible:border-primary"
 									>
 										CONNECT
 									</button>

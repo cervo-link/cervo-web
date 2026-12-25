@@ -29,6 +29,7 @@ import type {
   GetMembersMe401,
   GetMembersMeIdentities200,
   PostMembersMeIdentities201,
+  PostMembersMeIdentities403,
   PostMembersMeIdentities409,
   PostMembersMeIdentities422,
   PostMembersMeIdentities500,
@@ -269,6 +270,11 @@ export type postMembersMeIdentitiesResponse201 = {
   status: 201
 }
 
+export type postMembersMeIdentitiesResponse403 = {
+  data: PostMembersMeIdentities403
+  status: 403
+}
+
 export type postMembersMeIdentitiesResponse409 = {
   data: PostMembersMeIdentities409
   status: 409
@@ -287,7 +293,7 @@ export type postMembersMeIdentitiesResponse500 = {
 export type postMembersMeIdentitiesResponseSuccess = (postMembersMeIdentitiesResponse201) & {
   headers: Headers;
 };
-export type postMembersMeIdentitiesResponseError = (postMembersMeIdentitiesResponse409 | postMembersMeIdentitiesResponse422 | postMembersMeIdentitiesResponse500) & {
+export type postMembersMeIdentitiesResponseError = (postMembersMeIdentitiesResponse403 | postMembersMeIdentitiesResponse409 | postMembersMeIdentitiesResponse422 | postMembersMeIdentitiesResponse500) & {
   headers: Headers;
 };
 
@@ -316,7 +322,7 @@ export const postMembersMeIdentities = async (postMembersMeIdentitiesBody: PostM
 
 
 
-export const getPostMembersMeIdentitiesMutationOptions = <TError = PostMembersMeIdentities409 | PostMembersMeIdentities422 | PostMembersMeIdentities500,
+export const getPostMembersMeIdentitiesMutationOptions = <TError = PostMembersMeIdentities403 | PostMembersMeIdentities409 | PostMembersMeIdentities422 | PostMembersMeIdentities500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postMembersMeIdentities>>, TError,{data: PostMembersMeIdentitiesBody}, TContext>, request?: SecondParameter<typeof apiClient>}
 ): UseMutationOptions<Awaited<ReturnType<typeof postMembersMeIdentities>>, TError,{data: PostMembersMeIdentitiesBody}, TContext> => {
 
@@ -345,9 +351,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type PostMembersMeIdentitiesMutationResult = NonNullable<Awaited<ReturnType<typeof postMembersMeIdentities>>>
     export type PostMembersMeIdentitiesMutationBody = PostMembersMeIdentitiesBody
-    export type PostMembersMeIdentitiesMutationError = PostMembersMeIdentities409 | PostMembersMeIdentities422 | PostMembersMeIdentities500
+    export type PostMembersMeIdentitiesMutationError = PostMembersMeIdentities403 | PostMembersMeIdentities409 | PostMembersMeIdentities422 | PostMembersMeIdentities500
 
-    export const usePostMembersMeIdentities = <TError = PostMembersMeIdentities409 | PostMembersMeIdentities422 | PostMembersMeIdentities500,
+    export const usePostMembersMeIdentities = <TError = PostMembersMeIdentities403 | PostMembersMeIdentities409 | PostMembersMeIdentities422 | PostMembersMeIdentities500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postMembersMeIdentities>>, TError,{data: PostMembersMeIdentitiesBody}, TContext>, request?: SecondParameter<typeof apiClient>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof postMembersMeIdentities>>,

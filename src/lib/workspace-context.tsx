@@ -12,14 +12,18 @@ interface WorkspaceContextValue {
 	workspace: GetWorkspacesMe200WorkspacesItem | null
 	setWorkspace: (workspace: GetWorkspacesMe200WorkspacesItem) => void
 	selectAfterRefresh: (id: string) => void
-	isLoading: boolean
+	/** Why the workspaces could not be loaded. Null once they were loaded. */
+	error: unknown
+	/** The workspaces were loaded and the member is in none. */
+	hasNone: boolean
 }
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null)
 
 export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
-	const { data, isLoading } = useGetWorkspacesMe()
+	const { data, error } = useGetWorkspacesMe()
 	const workspaces = data?.status === 200 ? data.data.workspaces : []
+	const hasNone = !!data && workspaces.length === 0
 
 	const [workspaceState, setWorkspaceState] =
 		useState<GetWorkspacesMe200WorkspacesItem | null>(null)
@@ -29,7 +33,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 	)
 
 	useEffect(() => {
-		if (workspaces.length === 0) return
+		// Nothing is known while the list loads or could not be loaded.
+		if (!data) return
 
 		if (pendingSelectId) {
 			const target = workspaces.find(ws => ws.id === pendingSelectId)
@@ -41,14 +46,16 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 			}
 		}
 
-		// Default to first workspace on initial load
+		// The active workspace is one of the list, as the list has it now: the
+		// first when none was chosen or the member left the one that was, and
+		// none when the member is in none.
 		setWorkspaceState(current => {
-			if (current) return current
-			const first = workspaces[0]
-			localStorage.setItem(STORAGE_KEY, first.id)
-			return first
+			const active =
+				workspaces.find(ws => ws.id === current?.id) ?? workspaces[0] ?? null
+			if (active) localStorage.setItem(STORAGE_KEY, active.id)
+			return active
 		})
-	}, [workspaces, pendingSelectId])
+	}, [data, workspaces, pendingSelectId])
 
 	function setWorkspace(ws: GetWorkspacesMe200WorkspacesItem) {
 		localStorage.setItem(STORAGE_KEY, ws.id)
@@ -74,7 +81,9 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 				workspace: workspaceState,
 				setWorkspace,
 				selectAfterRefresh,
-				isLoading,
+				// A later check that fails does not take away what was loaded.
+				error: data ? null : error,
+				hasNone,
 			}}
 		>
 			<AbilityContext.Provider value={ability}>

@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import {
 	ChevronDown,
 	ChevronUp,
@@ -28,6 +28,7 @@ import {
 	SidebarMenuItem,
 } from '#/components/ui/sidebar'
 import { authClient } from '#/lib/auth-client'
+import { loadPage } from '#/lib/load-page'
 import { useWorkspace } from '#/lib/workspace-context'
 
 const NAV_ITEMS = [
@@ -47,8 +48,14 @@ function getInitials(name: string): string {
 }
 
 function WorkspaceDropdown() {
-	const { workspaces, workspace, setWorkspace, selectAfterRefresh } =
-		useWorkspace()
+	const {
+		workspaces,
+		workspace,
+		setWorkspace,
+		selectAfterRefresh,
+		error,
+		hasNone,
+	} = useWorkspace()
 	const [open, setOpen] = useState(false)
 	const ref = useRef<HTMLDivElement>(null)
 
@@ -85,12 +92,24 @@ function WorkspaceDropdown() {
 		return () => document.removeEventListener('mousedown', handler)
 	}, [])
 
+	if (!workspace && hasNone) {
+		return (
+			<Link
+				to="/workspace"
+				className="flex h-11 w-full items-center gap-2.5 border border-sidebar-border bg-[#141414] px-4 font-mono text-[13px] font-medium tracking-wide text-foreground no-underline outline-none transition-colors hover:border-primary focus-visible:border-primary"
+			>
+				<Plus className="size-4 text-primary" />
+				Create a workspace
+			</Link>
+		)
+	}
+
 	if (!workspace) {
 		return (
 			<div className="flex h-11 w-full items-center gap-2.5 border border-sidebar-border bg-[#141414] px-4">
 				<Layers className="size-4 text-muted-foreground" />
 				<span className="font-mono text-[13px] font-medium tracking-wide text-muted-foreground">
-					Loading...
+					{error ? 'Workspaces unavailable' : 'Loading...'}
 				</span>
 			</div>
 		)
@@ -101,7 +120,8 @@ function WorkspaceDropdown() {
 			<button
 				type="button"
 				onClick={() => setOpen(o => !o)}
-				className="flex h-11 w-full items-center justify-between gap-2.5 border border-[#00FF88] bg-[#141414] px-4 outline-none transition-colors"
+				aria-expanded={open}
+				className="flex h-11 w-full items-center justify-between gap-2.5 border border-[#00FF88] bg-[#141414] px-4 outline-none transition-colors focus-visible:border-foreground"
 			>
 				<div className="flex items-center gap-2.5">
 					<Layers className="size-4 text-[#00FF88]" />
@@ -128,7 +148,7 @@ function WorkspaceDropdown() {
 									setWorkspace(ws)
 									setOpen(false)
 								}}
-								className={`flex h-10 w-full items-center px-4 text-left transition-colors ${
+								className={`flex h-11 w-full items-center border border-transparent px-4 text-left outline-none transition-colors focus-visible:border-primary ${
 									isActive ? 'bg-[#00FF8810]' : 'hover:bg-[#1A1A1A]'
 								}`}
 							>
@@ -149,7 +169,7 @@ function WorkspaceDropdown() {
 						type="button"
 						onClick={handleCreateWorkspace}
 						disabled={isCreating || !memberId}
-						className="flex h-10 w-full items-center gap-2.5 px-4 text-left transition-colors hover:bg-[#1A1A1A] disabled:cursor-not-allowed disabled:opacity-40"
+						className="flex h-11 w-full items-center gap-2.5 border border-transparent px-4 text-left outline-none transition-colors hover:bg-[#1A1A1A] focus-visible:border-primary disabled:cursor-not-allowed disabled:opacity-40"
 					>
 						<Plus className="size-3 text-[#6a6a6a]" />
 						<span className="font-mono text-[12px] font-medium tracking-[0.5px] text-[#6a6a6a]">
@@ -164,7 +184,6 @@ function WorkspaceDropdown() {
 
 export function AppSidebar() {
 	const { data: session } = authClient.useSession()
-	const navigate = useNavigate()
 	const userName = session?.user?.name ?? 'User'
 	const initials = getInitials(userName)
 	const firstFocusRef = useRef<HTMLDivElement>(null)
@@ -227,9 +246,9 @@ export function AppSidebar() {
 			</SidebarContent>
 
 			<SidebarFooter className="px-5 pb-8">
-				<button
-					type="button"
-					className="flex items-center gap-3 border border-transparent px-2 py-2.5 outline-none transition-colors focus-visible:border-primary"
+				<Link
+					to="/account"
+					className="flex items-center gap-3 border border-transparent px-2 py-2.5 no-underline outline-none transition-colors hover:border-primary focus-visible:border-primary"
 				>
 					<Avatar className="size-8">
 						<AvatarFallback className="bg-sidebar-accent font-mono text-xs font-bold text-foreground">
@@ -239,15 +258,15 @@ export function AppSidebar() {
 					<span className="font-mono text-[11px] tracking-wide text-muted-foreground">
 						{userName}
 					</span>
-				</button>
+				</Link>
 				<button
 					type="button"
 					onClick={async () => {
-						try {
-							await authClient.signOut()
-						} finally {
-							void navigate({ to: '/sign-in' })
-						}
+						// Also when the request fails: a full load drops the cached
+						// data of this user, so the next person on this browser never
+						// sees it.
+						await authClient.signOut().catch(() => {})
+						loadPage('/sign-in')
 					}}
 					className="flex h-11 w-full items-center gap-2.5 border border-transparent px-2 font-mono text-xs tracking-wide text-muted-foreground outline-none transition-colors hover:border-primary hover:text-foreground focus-visible:border-primary"
 				>

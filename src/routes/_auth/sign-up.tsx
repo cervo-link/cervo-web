@@ -1,13 +1,14 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { z } from 'zod'
-import { GithubIcon } from '#/components/icons/github'
-import { GoogleIcon } from '#/components/icons/google'
+import { SocialSignIn } from '#/components/social-sign-in'
 import { Button } from '#/components/ui/button'
 import { Input } from '#/components/ui/input'
 import { Label } from '#/components/ui/label'
 import { authClient } from '#/lib/auth-client'
+import { loadPage } from '#/lib/load-page'
 import { ogImageUrl } from '#/lib/og'
+import { callbackPath, safeRedirect } from '#/lib/safe-redirect'
 
 const searchSchema = z.object({
 	redirect: z.string().optional(),
@@ -45,13 +46,17 @@ export const Route = createFileRoute('/_auth/sign-up')({
 	component: SignUpPage,
 })
 
+// By the error code of Better Auth: its message for the same error changes
+// between versions.
 const ERROR_MESSAGES: Record<string, string> = {
-	'User already exists': 'An account with this email already exists.',
 	USER_ALREADY_EXISTS: 'An account with this email already exists.',
+	USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL:
+		'An account with this email already exists.',
 }
 
 function SignUpPage() {
 	const { redirect } = Route.useSearch()
+	const next = safeRedirect(redirect, '/links')
 	const { data: session } = authClient.useSession()
 	const navigate = useNavigate()
 
@@ -61,11 +66,11 @@ function SignUpPage() {
 	const [error, setError] = useState<string | null>(null)
 	const [loading, setLoading] = useState(false)
 
+	// Someone who is signed in already has nothing to do here. Not while the
+	// form creates the account: it then loads the next page itself.
 	useEffect(() => {
-		if (session?.user) {
-			void navigate({ to: '/links' })
-		}
-	}, [session, navigate])
+		if (session?.user && !loading) void navigate({ href: next })
+	}, [session, loading, navigate, next])
 
 	async function handleSubmit(e: React.FormEvent) {
 		e.preventDefault()
@@ -80,33 +85,22 @@ function SignUpPage() {
 				callbackURL: `${window.location.origin}/callback`,
 			})
 
-			if (result.error) {
-				const message = result.error.message ?? ''
-				setError(
-					ERROR_MESSAGES[message] ?? 'Something went wrong. Please try again.'
-				)
+			if (!result.error) {
+				// A full load, and the form stays busy until the page is gone: the
+				// auth client learns of the new session a moment after the answer,
+				// so a page opened inside the app before that looks signed out.
+				loadPage(callbackPath(next))
 				return
 			}
 
-			const safeRedirect = redirect?.startsWith('/') ? redirect : '/callback'
-			void navigate({ to: safeRedirect })
-		} finally {
-			setLoading(false)
+			setError(
+				ERROR_MESSAGES[result.error.code ?? ''] ??
+					'Something went wrong. Please try again.'
+			)
+		} catch {
+			setError('Something went wrong. Please try again.')
 		}
-	}
-
-	function handleGoogle() {
-		void authClient.signIn.social({
-			provider: 'google',
-			callbackURL: `${window.location.origin}${redirect?.startsWith('/') ? redirect : '/callback'}`,
-		})
-	}
-
-	function handleGithub() {
-		void authClient.signIn.social({
-			provider: 'github',
-			callbackURL: `${window.location.origin}${redirect?.startsWith('/') ? redirect : '/callback'}`,
-		})
+		setLoading(false)
 	}
 
 	return (
@@ -181,7 +175,9 @@ function SignUpPage() {
 				</div>
 
 				{error && (
-					<p className="font-mono text-[11px] text-destructive">{error}</p>
+					<p role="alert" className="font-mono text-[11px] text-destructive">
+						{error}
+					</p>
 				)}
 
 				<Button
@@ -195,7 +191,11 @@ function SignUpPage() {
 
 			<p className="text-center font-mono text-[11px] text-[#6a6a6a]">
 				Already have an account?{' '}
-				<Link to="/sign-in" className="text-primary hover:underline">
+				<Link
+					to="/sign-in"
+					search={{ redirect }}
+					className="text-primary hover:underline"
+				>
 					Sign in
 				</Link>
 			</p>
@@ -209,35 +209,7 @@ function SignUpPage() {
 				<div className="h-px flex-1 bg-[#2f2f2f]" />
 			</div>
 
-			<div className="space-y-3">
-				<Button
-					type="button"
-					variant="outline"
-					size="lg"
-					onClick={handleGoogle}
-					disabled={loading}
-					className="h-11 w-full border-sidebar-border text-foreground hover:border-primary hover:bg-transparent hover:text-foreground"
-				>
-					<GoogleIcon className="size-4" />
-					<span className="font-mono text-[11px] font-bold tracking-[0.5px]">
-						GOOGLE
-					</span>
-				</Button>
-
-				<Button
-					type="button"
-					variant="outline"
-					size="lg"
-					onClick={handleGithub}
-					disabled={loading}
-					className="h-11 w-full border-sidebar-border text-foreground hover:border-primary hover:bg-transparent hover:text-foreground"
-				>
-					<GithubIcon className="size-4" />
-					<span className="font-mono text-[11px] font-bold tracking-[0.5px]">
-						GITHUB
-					</span>
-				</Button>
-			</div>
+			<SocialSignIn returnTo={next} disabled={loading} />
 		</div>
 	)
 }

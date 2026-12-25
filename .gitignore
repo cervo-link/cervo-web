@@ -4,6 +4,9 @@ dist
 dist-ssr
 *.local
 .env
+.env.*
+!.env.example
+coverage
 .nitro
 .tanstack
 .wrangler
@@ -13,7 +16,6 @@ __unconfig*
 todos.json
 mcp-todos.json
 .superpowers
-.agents
 .cta.json
 skills-lock.json
 .vercel

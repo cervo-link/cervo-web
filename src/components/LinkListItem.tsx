@@ -28,18 +28,18 @@ export function LinkListItem({
 			onMouseEnter={onMouseEnter}
 			onClick={onClick}
 			className={cn(
-				'flex w-full cursor-pointer items-center gap-4 border border-transparent py-4 pl-4 text-left outline-none transition-colors focus-visible:border-primary',
+				'flex w-full cursor-pointer flex-col items-start gap-3 border border-transparent py-4 pl-4 text-left outline-none transition-colors focus-visible:border-primary sm:flex-row sm:items-center sm:gap-4',
 				isSelected && 'shadow-[inset_3px_0_0_0_var(--color-primary)]'
 			)}
 		>
-			<div className="flex min-w-0 flex-1 flex-col gap-1.5">
+			<div className="flex w-full min-w-0 flex-1 flex-col gap-1.5">
 				<span className="font-heading text-lg font-medium text-foreground">
 					{title}
 				</span>
 				<span className="truncate font-sans text-xs leading-relaxed text-[#8a8a8a]">
 					{description}
 				</span>
-				<span className="font-mono text-[11px] font-normal text-[#6a6a6a]">
+				<span className="truncate font-mono text-[11px] font-normal text-[#6a6a6a]">
 					{url}
 				</span>
 			</div>

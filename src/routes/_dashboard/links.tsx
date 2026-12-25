@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { Link2, Search, SearchX, X } from 'lucide-react'
@@ -5,17 +6,16 @@ import { parseAsString, useQueryState } from 'nuqs'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useGetBookmarks, usePostBookmarks } from '#/api/bookmarks/bookmarks'
-import type {
-	GetBookmarks200Item,
-	GetMembersMe200Member,
-} from '#/api/cervoAPI.schemas'
 import { useGetMembersMe } from '#/api/members/members'
 import { LinkDetailView } from '#/components/LinkDetailView'
 import { LinkListItem } from '#/components/LinkListItem'
-import { Badge } from '#/components/ui/badge'
 import { Input } from '#/components/ui/input'
 import { Separator } from '#/components/ui/separator'
+import { WorkspaceMissing } from '#/components/workspace-missing'
+import { useDebouncedValue } from '#/hooks/use-debounced-value'
+import { useIsOnline } from '#/hooks/use-is-online'
 import { Can } from '#/lib/ability-context'
+import { errorMessage } from '#/lib/api-client'
 import { useWorkspace } from '#/lib/workspace-context'
 
 export const Route = createFileRoute('/_dashboard/links')({
@@ -35,27 +35,22 @@ function timeAgo(dateStr: string): string {
 	return formatDistanceToNowStrict(new Date(dateStr), { addSuffix: true })
 }
 
-const RECENT_SEARCHES = [
-	'recruiting mistakes',
-	'react server components',
-	'design tokens',
-]
+// Every search costs an embedding and a model call at the API. So a search
+// waits until typing stops, and a text is not searched again while its answer
+// is this recent: not when the page is opened again, and not when the same
+// text is typed again. For this long after the page saved a link no answer
+// counts as recent, so a search finds the link once it is processed.
+// shortcut: a link saved elsewhere (the bot, another tab) can be missing from
+// a repeated search for this long, refetch when the API can say what changed
+const SEARCH_DELAY_MS = 300
+const SEARCH_FRESH_MS = 60_000
+// When this browser last saved a link. It is kept next to the answers it is
+// compared with, so it is still known after the page was left and opened again.
+const LAST_SAVE = ['links', 'last-save']
 
-function toDetailLink(
-	bookmark: GetBookmarks200Item,
-	member: GetMembersMe200Member | null
-) {
-	return {
-		id: bookmark.id,
-		title: bookmark.title ?? bookmark.url,
-		description: bookmark.matchedBecause ?? bookmark.description ?? '',
-		url: bookmark.url,
-		tag: bookmark.tags?.[0] ?? 'bookmark',
-		timeAgo: timeAgo(bookmark.createdAt),
-		savedBy: member?.name ?? member?.username ?? member?.email ?? 'Unknown',
-		savedAt: new Date(bookmark.createdAt).toLocaleDateString('en-CA'),
-		source: bookmark.source ?? 'web',
-	}
+function resultsLabel(isWaiting: boolean, count: number): string {
+	if (isWaiting) return 'Searching...'
+	return count === 1 ? '1 result found' : `${count} results found`
 }
 
 function LinksPage() {
@@ -70,44 +65,92 @@ function LinksPage() {
 	const saveInputRef = useRef<HTMLInputElement>(null)
 	const listRef = useRef<HTMLDivElement>(null)
 
-	const { data: membersData } = useGetMembersMe()
-	const { workspace } = useWorkspace()
+	const { data: membersData, error: memberLoadError } = useGetMembersMe()
+	const { workspace, error: workspaceError, hasNone } = useWorkspace()
+	const isOnline = useIsOnline()
+	const queryClient = useQueryClient()
 	const member =
 		membersData?.status === 200 ? (membersData.data.member ?? null) : null
+	// A later check that fails does not make a known member unknown.
+	const memberError = member ? null : memberLoadError
 
-	const isSearching = searchValue.trim().length > 0
+	const typedText = searchValue.trim()
+	const searchText = useDebouncedValue(typedText, SEARCH_DELAY_MS)
+	const isSearching = typedText.length > 0
 
-	const { data: bookmarksRaw, isFetching } = useGetBookmarks(
+	const canSearch = !!member && !!workspace
+	// No search will run until the page is loaded again or a workspace exists.
+	const cannotSearch = !!memberError || !!workspaceError || hasNone
+	const {
+		data: bookmarksRaw,
+		isFetching,
+		isPaused,
+		error: searchError,
+	} = useGetBookmarks(
 		{
 			workspaceId: workspace?.id ?? '',
 			memberId: member?.id ?? '',
-			text: searchValue.trim(),
+			text: searchText,
 			limit: 20,
 		},
 		{
 			query: {
-				enabled: isSearching && !!member && !!workspace,
+				enabled: searchText.length > 0 && canSearch,
+				staleTime: () => {
+					const savedAt = queryClient.getQueryData<number>(LAST_SAVE) ?? 0
+					return Date.now() - savedAt < SEARCH_FRESH_MS ? 0 : SEARCH_FRESH_MS
+				},
+				refetchOnWindowFocus: false,
+				refetchOnReconnect: false,
 			},
 		}
 	)
+	const results = bookmarksRaw?.status === 200 ? bookmarksRaw.data : undefined
+	const bookmarks = results ?? []
 
-	const bookmarks = bookmarksRaw?.status === 200 ? bookmarksRaw.data : []
+	// Offline, a request waits for the connection instead of failing.
+	const isOffline = !isOnline && !results && !cannotSearch
+	// A paused search has not run. It stays paused for a moment after the
+	// connection is back, because what was saved offline is sent first.
+	const hasNotRun = isPaused && !results
+	// Nothing was searched yet while the member and the workspace are unknown.
+	const isWaiting =
+		!cannotSearch &&
+		!isOffline &&
+		(!canSearch || isFetching || hasNotRun || typedText !== searchText)
+	// A failed search is not "no matches". Results already on the page stay.
+	const searchFailed = isSearching && !isWaiting && !isOffline && !results
+	const failure = memberError ?? (searchFailed ? searchError : null)
+	const showsSearch = !failure && !cannotSearch && !isOffline
 
-	const { mutate: saveBookmark, isPending: isSaving } = usePostBookmarks()
+	const { mutate: saveBookmark, isPending: isSaving } = usePostBookmarks({
+		mutation: {
+			// Here and not in `handleSave`: these run also when the person left
+			// the page before the save was answered.
+			onSuccess: () => {
+				queryClient.setQueryData(LAST_SAVE, Date.now())
+				toast.success('Link saved!')
+			},
+			onError: error => {
+				toast.error(
+					errorMessage(
+						error,
+						'Failed to save link. Check the address and try again.'
+					)
+				)
+			},
+		},
+	})
 
 	function handleSave() {
 		const url = saveUrl.trim()
-		if (!url || !member || !workspace) return
+		if (!url || !member || !workspace || isSaving) return
 		saveBookmark(
 			{ data: { url, memberId: member.id, workspaceId: workspace.id } },
 			{
 				onSuccess: () => {
 					setSaveUrl('')
 					saveInputRef.current?.focus()
-					toast.success('Link saved!')
-				},
-				onError: () => {
-					toast.error('Failed to save link. Please try again.')
 				},
 			}
 		)
@@ -177,17 +220,12 @@ function LinksPage() {
 	if (selectedBookmark) {
 		return (
 			<LinkDetailView
-				link={toDetailLink(selectedBookmark, member)}
+				bookmark={selectedBookmark}
+				savedByYou={selectedBookmark.memberId === member?.id}
 				onBack={() => void setLinkId(null)}
 			/>
 		)
 	}
-
-	const headerText = isSearching
-		? isFetching
-			? 'Searching...'
-			: `${bookmarks.length} results found`
-		: 'Recently added'
 
 	return (
 		<div className="flex h-full flex-col gap-8 p-8 md:px-10">
@@ -203,6 +241,7 @@ function LinksPage() {
 								<Link2 className="absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground transition-colors group-focus-within/save:text-primary" />
 								<Input
 									ref={saveInputRef}
+									aria-label="URL to save"
 									value={saveUrl}
 									onChange={e => setSaveUrl(e.target.value)}
 									onKeyDown={e => {
@@ -216,7 +255,7 @@ function LinksPage() {
 								type="button"
 								onClick={handleSave}
 								disabled={!saveUrl.trim() || isSaving || !member || !workspace}
-								className="h-11 border border-sidebar-border bg-[#141414] px-5 font-mono text-[13px] font-medium text-foreground transition-colors hover:border-primary disabled:cursor-not-allowed disabled:opacity-40"
+								className="h-11 border border-sidebar-border bg-[#141414] px-5 font-mono text-[13px] font-medium text-foreground outline-none transition-colors hover:border-primary focus-visible:border-primary disabled:cursor-not-allowed disabled:opacity-40"
 							>
 								{isSaving ? 'Saving...' : 'Save'}
 							</button>
@@ -226,6 +265,7 @@ function LinksPage() {
 						<Search className="absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground transition-colors group-focus-within/search:text-primary" />
 						<Input
 							ref={inputRef}
+							aria-label="Search your links"
 							value={searchValue}
 							onChange={e => setSearchValue(e.target.value)}
 							onKeyDown={e => {
@@ -233,43 +273,54 @@ function LinksPage() {
 								if (!searchValue) return
 								void setSearchValue(null)
 							}}
-							placeholder="Paste URL or Search..."
+							placeholder="Search your links..."
 							className="h-11 border-sidebar-border bg-[#0A0A0A] pl-10 pr-12 font-mono text-[13px] font-medium text-foreground transition-colors placeholder:text-muted-foreground hover:border-primary focus-visible:border-primary focus-visible:ring-0"
 						/>
 						{searchValue.length > 0 && (
 							<button
 								type="button"
+								aria-label="Clear search"
 								onClick={handleClear}
-								className="absolute right-2 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center text-[#8a8a8a] transition-colors hover:text-foreground"
+								className="absolute right-0 top-0 flex size-11 items-center justify-center border border-transparent text-[#8a8a8a] outline-none transition-colors hover:text-foreground focus-visible:border-primary"
 							>
 								<X className="size-4" />
 							</button>
 						)}
 					</div>
-					{!isSearching && (
-						<div className="flex gap-2">
-							{RECENT_SEARCHES.map(search => (
-								<Badge key={search} variant="outline" asChild>
-									<button
-										type="button"
-										onClick={() => {
-											void setSearchValue(search)
-											inputRef.current?.focus()
-										}}
-										className="cursor-pointer border-sidebar-border font-mono text-[11px] font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:border-primary focus-visible:ring-0!"
-									>
-										{search}
-									</button>
-								</Badge>
-							))}
-						</div>
-					)}
 				</div>
 
 				<div className="flex flex-1 flex-col gap-2">
-					<span className="font-mono text-[11px] font-medium tracking-[0.5px] text-[#6a6a6a]">
-						{headerText}
-					</span>
+					{failure && (
+						<p
+							role="alert"
+							className="py-24 text-center font-mono text-[13px] leading-relaxed text-[#FF4444]"
+						>
+							{errorMessage(
+								failure,
+								memberError
+									? 'Could not load your account. Reload the page to try again.'
+									: 'The search failed. Try again in a moment.'
+							)}
+						</p>
+					)}
+
+					{/* One reason at a time: the member's comes first. */}
+					{!failure && <WorkspaceMissing />}
+
+					{isSearching && isOffline && (
+						<output className="py-24 text-center font-mono text-[13px] leading-relaxed text-[#8a8a8a]">
+							You are offline. The search runs when the connection is back.
+						</output>
+					)}
+
+					{isSearching && showsSearch && (
+						<span
+							aria-live="polite"
+							className="font-mono text-[11px] font-medium tracking-[0.5px] text-[#6a6a6a]"
+						>
+							{resultsLabel(isWaiting, bookmarks.length)}
+						</span>
+					)}
 
 					{isSearching && bookmarks.length > 0 && (
 						<div ref={listRef} className="flex flex-col">
@@ -293,22 +344,25 @@ function LinksPage() {
 						</div>
 					)}
 
-					{isSearching && !isFetching && bookmarks.length === 0 && (
-						<div className="flex flex-1 flex-col items-center justify-center gap-6 py-24">
-							<SearchX className="size-12 text-primary" />
-							<div className="flex flex-col items-center gap-2">
-								<span className="font-heading text-2xl font-bold text-foreground">
-									No Matches Found
-								</span>
-								<span className="max-w-[400px] text-center font-mono text-[13px] leading-relaxed text-[#8a8a8a]">
-									We couldn't find any links matching your search. Try different
-									keywords or save a new link.
-								</span>
+					{isSearching &&
+						showsSearch &&
+						!isWaiting &&
+						bookmarks.length === 0 && (
+							<div className="flex flex-1 flex-col items-center justify-center gap-6 py-24">
+								<SearchX className="size-12 text-primary" />
+								<div className="flex flex-col items-center gap-2">
+									<span className="font-heading text-2xl font-bold text-foreground">
+										No Matches Found
+									</span>
+									<span className="max-w-[400px] text-center font-mono text-[13px] leading-relaxed text-[#8a8a8a]">
+										We couldn't find any links matching your search. Try
+										different keywords or save a new link.
+									</span>
+								</div>
 							</div>
-						</div>
-					)}
+						)}
 
-					{!isSearching && (
+					{!isSearching && !failure && !cannotSearch && (
 						<div className="flex flex-1 flex-col items-center justify-center gap-6 py-24">
 							<Search className="size-12 text-primary" />
 							<div className="flex flex-col items-center gap-2">
