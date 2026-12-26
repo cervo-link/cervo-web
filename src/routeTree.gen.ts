@@ -9,124 +9,44 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as LandingRouteImport } from './routes/_landing'
-import { Route as DashboardRouteImport } from './routes/_dashboard'
 import { Route as AuthRouteImport } from './routes/_auth'
-import { Route as LandingIndexRouteImport } from './routes/_landing/index'
-import { Route as InviteTokenRouteImport } from './routes/invite.$token'
-import { Route as DiscordCallbackRouteImport } from './routes/discord.callback'
-import { Route as ApiOgRouteImport } from './routes/api.og'
-import { Route as LandingTermsRouteImport } from './routes/_landing/terms'
-import { Route as LandingPrivacyRouteImport } from './routes/_landing/privacy'
-import { Route as LandingPricingRouteImport } from './routes/_landing/pricing'
-import { Route as LandingFaqRouteImport } from './routes/_landing/faq'
-import { Route as LandingDiscordRouteImport } from './routes/_landing/discord'
-import { Route as LandingChangelogRouteImport } from './routes/_landing/changelog'
-import { Route as LandingBlogRouteImport } from './routes/_landing/blog'
-import { Route as DashboardSettingsRouteImport } from './routes/_dashboard/settings'
-import { Route as DashboardLinksRouteImport } from './routes/_dashboard/links'
-import { Route as DashboardHelpRouteImport } from './routes/_dashboard/help'
-import { Route as DashboardAccountRouteImport } from './routes/_dashboard/account'
-import { Route as AuthWorkspaceRouteImport } from './routes/_auth/workspace'
-import { Route as AuthSignUpRouteImport } from './routes/_auth/sign-up'
-import { Route as AuthSignInRouteImport } from './routes/_auth/sign-in'
+import { Route as DashboardRouteImport } from './routes/_dashboard'
+import { Route as LandingRouteImport } from './routes/_landing'
 import { Route as AuthCallbackRouteImport } from './routes/_auth/callback'
+import { Route as AuthSignInRouteImport } from './routes/_auth/sign-in'
+import { Route as AuthSignUpRouteImport } from './routes/_auth/sign-up'
+import { Route as AuthWorkspaceRouteImport } from './routes/_auth/workspace'
+import { Route as DashboardAccountRouteImport } from './routes/_dashboard/account'
+import { Route as DashboardHelpRouteImport } from './routes/_dashboard/help'
+import { Route as DashboardLinksRouteImport } from './routes/_dashboard/links'
+import { Route as DashboardSettingsRouteImport } from './routes/_dashboard/settings'
+import { Route as LandingIndexRouteImport } from './routes/_landing/index'
+import { Route as LandingBlogRouteImport } from './routes/_landing/blog'
+import { Route as LandingChangelogRouteImport } from './routes/_landing/changelog'
+import { Route as LandingDiscordRouteImport } from './routes/_landing/discord'
+import { Route as LandingFaqRouteImport } from './routes/_landing/faq'
+import { Route as LandingPricingRouteImport } from './routes/_landing/pricing'
+import { Route as LandingPrivacyRouteImport } from './routes/_landing/privacy'
+import { Route as LandingTermsRouteImport } from './routes/_landing/terms'
+import { Route as ApiOgRouteImport } from './routes/api.og'
+import { Route as DiscordCallbackRouteImport } from './routes/discord.callback'
+import { Route as InviteTokenRouteImport } from './routes/invite.$token'
 
-const LandingRoute = LandingRouteImport.update({
-  id: '/_landing',
+const AuthRoute = AuthRouteImport.update({
+  id: '/_auth',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DashboardRoute = DashboardRouteImport.update({
   id: '/_dashboard',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthRoute = AuthRouteImport.update({
-  id: '/_auth',
+const LandingRoute = LandingRouteImport.update({
+  id: '/_landing',
   getParentRoute: () => rootRouteImport,
 } as any)
-const LandingIndexRoute = LandingIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => LandingRoute,
-} as any)
-const InviteTokenRoute = InviteTokenRouteImport.update({
-  id: '/invite/$token',
-  path: '/invite/$token',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DiscordCallbackRoute = DiscordCallbackRouteImport.update({
-  id: '/discord/callback',
-  path: '/discord/callback',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiOgRoute = ApiOgRouteImport.update({
-  id: '/api/og',
-  path: '/api/og',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LandingTermsRoute = LandingTermsRouteImport.update({
-  id: '/terms',
-  path: '/terms',
-  getParentRoute: () => LandingRoute,
-} as any)
-const LandingPrivacyRoute = LandingPrivacyRouteImport.update({
-  id: '/privacy',
-  path: '/privacy',
-  getParentRoute: () => LandingRoute,
-} as any)
-const LandingPricingRoute = LandingPricingRouteImport.update({
-  id: '/pricing',
-  path: '/pricing',
-  getParentRoute: () => LandingRoute,
-} as any)
-const LandingFaqRoute = LandingFaqRouteImport.update({
-  id: '/faq',
-  path: '/faq',
-  getParentRoute: () => LandingRoute,
-} as any)
-const LandingDiscordRoute = LandingDiscordRouteImport.update({
-  id: '/discord',
-  path: '/discord',
-  getParentRoute: () => LandingRoute,
-} as any)
-const LandingChangelogRoute = LandingChangelogRouteImport.update({
-  id: '/changelog',
-  path: '/changelog',
-  getParentRoute: () => LandingRoute,
-} as any)
-const LandingBlogRoute = LandingBlogRouteImport.update({
-  id: '/blog',
-  path: '/blog',
-  getParentRoute: () => LandingRoute,
-} as any)
-const DashboardSettingsRoute = DashboardSettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
-  getParentRoute: () => DashboardRoute,
-} as any)
-const DashboardLinksRoute = DashboardLinksRouteImport.update({
-  id: '/links',
-  path: '/links',
-  getParentRoute: () => DashboardRoute,
-} as any)
-const DashboardHelpRoute = DashboardHelpRouteImport.update({
-  id: '/help',
-  path: '/help',
-  getParentRoute: () => DashboardRoute,
-} as any)
-const DashboardAccountRoute = DashboardAccountRouteImport.update({
-  id: '/account',
-  path: '/account',
-  getParentRoute: () => DashboardRoute,
-} as any)
-const AuthWorkspaceRoute = AuthWorkspaceRouteImport.update({
-  id: '/workspace',
-  path: '/workspace',
-  getParentRoute: () => AuthRoute,
-} as any)
-const AuthSignUpRoute = AuthSignUpRouteImport.update({
-  id: '/sign-up',
-  path: '/sign-up',
+const AuthCallbackRoute = AuthCallbackRouteImport.update({
+  id: '/callback',
+  path: '/callback',
   getParentRoute: () => AuthRoute,
 } as any)
 const AuthSignInRoute = AuthSignInRouteImport.update({
@@ -134,10 +54,90 @@ const AuthSignInRoute = AuthSignInRouteImport.update({
   path: '/sign-in',
   getParentRoute: () => AuthRoute,
 } as any)
-const AuthCallbackRoute = AuthCallbackRouteImport.update({
-  id: '/callback',
-  path: '/callback',
+const AuthSignUpRoute = AuthSignUpRouteImport.update({
+  id: '/sign-up',
+  path: '/sign-up',
   getParentRoute: () => AuthRoute,
+} as any)
+const AuthWorkspaceRoute = AuthWorkspaceRouteImport.update({
+  id: '/workspace',
+  path: '/workspace',
+  getParentRoute: () => AuthRoute,
+} as any)
+const DashboardAccountRoute = DashboardAccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardHelpRoute = DashboardHelpRouteImport.update({
+  id: '/help',
+  path: '/help',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardLinksRoute = DashboardLinksRouteImport.update({
+  id: '/links',
+  path: '/links',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardSettingsRoute = DashboardSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const LandingIndexRoute = LandingIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => LandingRoute,
+} as any)
+const LandingBlogRoute = LandingBlogRouteImport.update({
+  id: '/blog',
+  path: '/blog',
+  getParentRoute: () => LandingRoute,
+} as any)
+const LandingChangelogRoute = LandingChangelogRouteImport.update({
+  id: '/changelog',
+  path: '/changelog',
+  getParentRoute: () => LandingRoute,
+} as any)
+const LandingDiscordRoute = LandingDiscordRouteImport.update({
+  id: '/discord',
+  path: '/discord',
+  getParentRoute: () => LandingRoute,
+} as any)
+const LandingFaqRoute = LandingFaqRouteImport.update({
+  id: '/faq',
+  path: '/faq',
+  getParentRoute: () => LandingRoute,
+} as any)
+const LandingPricingRoute = LandingPricingRouteImport.update({
+  id: '/pricing',
+  path: '/pricing',
+  getParentRoute: () => LandingRoute,
+} as any)
+const LandingPrivacyRoute = LandingPrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => LandingRoute,
+} as any)
+const LandingTermsRoute = LandingTermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
+  getParentRoute: () => LandingRoute,
+} as any)
+const ApiOgRoute = ApiOgRouteImport.update({
+  id: '/api/og',
+  path: '/api/og',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DiscordCallbackRoute = DiscordCallbackRouteImport.update({
+  id: '/discord/callback',
+  path: '/discord/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InviteTokenRoute = InviteTokenRouteImport.update({
+  id: '/invite/$token',
+  path: '/invite/$token',
+  getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -287,11 +287,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/_landing': {
-      id: '/_landing'
+    '/_auth': {
+      id: '/_auth'
       path: ''
       fullPath: '/'
-      preLoaderRoute: typeof LandingRouteImport
+      preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_dashboard': {
@@ -301,130 +301,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_auth': {
-      id: '/_auth'
+    '/_landing': {
+      id: '/_landing'
       path: ''
       fullPath: '/'
-      preLoaderRoute: typeof AuthRouteImport
+      preLoaderRoute: typeof LandingRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_landing/': {
-      id: '/_landing/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof LandingIndexRouteImport
-      parentRoute: typeof LandingRoute
-    }
-    '/invite/$token': {
-      id: '/invite/$token'
-      path: '/invite/$token'
-      fullPath: '/invite/$token'
-      preLoaderRoute: typeof InviteTokenRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/discord/callback': {
-      id: '/discord/callback'
-      path: '/discord/callback'
-      fullPath: '/discord/callback'
-      preLoaderRoute: typeof DiscordCallbackRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/og': {
-      id: '/api/og'
-      path: '/api/og'
-      fullPath: '/api/og'
-      preLoaderRoute: typeof ApiOgRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_landing/terms': {
-      id: '/_landing/terms'
-      path: '/terms'
-      fullPath: '/terms'
-      preLoaderRoute: typeof LandingTermsRouteImport
-      parentRoute: typeof LandingRoute
-    }
-    '/_landing/privacy': {
-      id: '/_landing/privacy'
-      path: '/privacy'
-      fullPath: '/privacy'
-      preLoaderRoute: typeof LandingPrivacyRouteImport
-      parentRoute: typeof LandingRoute
-    }
-    '/_landing/pricing': {
-      id: '/_landing/pricing'
-      path: '/pricing'
-      fullPath: '/pricing'
-      preLoaderRoute: typeof LandingPricingRouteImport
-      parentRoute: typeof LandingRoute
-    }
-    '/_landing/faq': {
-      id: '/_landing/faq'
-      path: '/faq'
-      fullPath: '/faq'
-      preLoaderRoute: typeof LandingFaqRouteImport
-      parentRoute: typeof LandingRoute
-    }
-    '/_landing/discord': {
-      id: '/_landing/discord'
-      path: '/discord'
-      fullPath: '/discord'
-      preLoaderRoute: typeof LandingDiscordRouteImport
-      parentRoute: typeof LandingRoute
-    }
-    '/_landing/changelog': {
-      id: '/_landing/changelog'
-      path: '/changelog'
-      fullPath: '/changelog'
-      preLoaderRoute: typeof LandingChangelogRouteImport
-      parentRoute: typeof LandingRoute
-    }
-    '/_landing/blog': {
-      id: '/_landing/blog'
-      path: '/blog'
-      fullPath: '/blog'
-      preLoaderRoute: typeof LandingBlogRouteImport
-      parentRoute: typeof LandingRoute
-    }
-    '/_dashboard/settings': {
-      id: '/_dashboard/settings'
-      path: '/settings'
-      fullPath: '/settings'
-      preLoaderRoute: typeof DashboardSettingsRouteImport
-      parentRoute: typeof DashboardRoute
-    }
-    '/_dashboard/links': {
-      id: '/_dashboard/links'
-      path: '/links'
-      fullPath: '/links'
-      preLoaderRoute: typeof DashboardLinksRouteImport
-      parentRoute: typeof DashboardRoute
-    }
-    '/_dashboard/help': {
-      id: '/_dashboard/help'
-      path: '/help'
-      fullPath: '/help'
-      preLoaderRoute: typeof DashboardHelpRouteImport
-      parentRoute: typeof DashboardRoute
-    }
-    '/_dashboard/account': {
-      id: '/_dashboard/account'
-      path: '/account'
-      fullPath: '/account'
-      preLoaderRoute: typeof DashboardAccountRouteImport
-      parentRoute: typeof DashboardRoute
-    }
-    '/_auth/workspace': {
-      id: '/_auth/workspace'
-      path: '/workspace'
-      fullPath: '/workspace'
-      preLoaderRoute: typeof AuthWorkspaceRouteImport
-      parentRoute: typeof AuthRoute
-    }
-    '/_auth/sign-up': {
-      id: '/_auth/sign-up'
-      path: '/sign-up'
-      fullPath: '/sign-up'
-      preLoaderRoute: typeof AuthSignUpRouteImport
+    '/_auth/callback': {
+      id: '/_auth/callback'
+      path: '/callback'
+      fullPath: '/callback'
+      preLoaderRoute: typeof AuthCallbackRouteImport
       parentRoute: typeof AuthRoute
     }
     '/_auth/sign-in': {
@@ -434,12 +322,124 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthSignInRouteImport
       parentRoute: typeof AuthRoute
     }
-    '/_auth/callback': {
-      id: '/_auth/callback'
-      path: '/callback'
-      fullPath: '/callback'
-      preLoaderRoute: typeof AuthCallbackRouteImport
+    '/_auth/sign-up': {
+      id: '/_auth/sign-up'
+      path: '/sign-up'
+      fullPath: '/sign-up'
+      preLoaderRoute: typeof AuthSignUpRouteImport
       parentRoute: typeof AuthRoute
+    }
+    '/_auth/workspace': {
+      id: '/_auth/workspace'
+      path: '/workspace'
+      fullPath: '/workspace'
+      preLoaderRoute: typeof AuthWorkspaceRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_dashboard/account': {
+      id: '/_dashboard/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof DashboardAccountRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/_dashboard/help': {
+      id: '/_dashboard/help'
+      path: '/help'
+      fullPath: '/help'
+      preLoaderRoute: typeof DashboardHelpRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/_dashboard/links': {
+      id: '/_dashboard/links'
+      path: '/links'
+      fullPath: '/links'
+      preLoaderRoute: typeof DashboardLinksRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/_dashboard/settings': {
+      id: '/_dashboard/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof DashboardSettingsRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/_landing/': {
+      id: '/_landing/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof LandingIndexRouteImport
+      parentRoute: typeof LandingRoute
+    }
+    '/_landing/blog': {
+      id: '/_landing/blog'
+      path: '/blog'
+      fullPath: '/blog'
+      preLoaderRoute: typeof LandingBlogRouteImport
+      parentRoute: typeof LandingRoute
+    }
+    '/_landing/changelog': {
+      id: '/_landing/changelog'
+      path: '/changelog'
+      fullPath: '/changelog'
+      preLoaderRoute: typeof LandingChangelogRouteImport
+      parentRoute: typeof LandingRoute
+    }
+    '/_landing/discord': {
+      id: '/_landing/discord'
+      path: '/discord'
+      fullPath: '/discord'
+      preLoaderRoute: typeof LandingDiscordRouteImport
+      parentRoute: typeof LandingRoute
+    }
+    '/_landing/faq': {
+      id: '/_landing/faq'
+      path: '/faq'
+      fullPath: '/faq'
+      preLoaderRoute: typeof LandingFaqRouteImport
+      parentRoute: typeof LandingRoute
+    }
+    '/_landing/pricing': {
+      id: '/_landing/pricing'
+      path: '/pricing'
+      fullPath: '/pricing'
+      preLoaderRoute: typeof LandingPricingRouteImport
+      parentRoute: typeof LandingRoute
+    }
+    '/_landing/privacy': {
+      id: '/_landing/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof LandingPrivacyRouteImport
+      parentRoute: typeof LandingRoute
+    }
+    '/_landing/terms': {
+      id: '/_landing/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof LandingTermsRouteImport
+      parentRoute: typeof LandingRoute
+    }
+    '/api/og': {
+      id: '/api/og'
+      path: '/api/og'
+      fullPath: '/api/og'
+      preLoaderRoute: typeof ApiOgRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/discord/callback': {
+      id: '/discord/callback'
+      path: '/discord/callback'
+      fullPath: '/discord/callback'
+      preLoaderRoute: typeof DiscordCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/invite/$token': {
+      id: '/invite/$token'
+      path: '/invite/$token'
+      fullPath: '/invite/$token'
+      preLoaderRoute: typeof InviteTokenRouteImport
+      parentRoute: typeof rootRouteImport
     }
   }
 }
